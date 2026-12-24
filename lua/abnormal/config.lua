@@ -15,6 +15,11 @@ M.defaults = {
       title_command = "/rename",
     },
   },
+  -- The layout to start with.
+  layout = "Cockpit",
+  -- Your own layouts, { name = "Review", tree = { "row", { "changes" }, { "chat", size = 0.4 } } }.
+  -- One with the name of a built-in layout replaces it. See lua/abnormal/layout.lua for size and min.
+  layouts = {},
   -- Extra options for agentic.nvim.
   agentic = {},
 }

@@ -94,7 +94,7 @@ Chạy thật với omp, chi tiết ở `evidence/agentic-tap.md`.
 
 Đợt 2, dùng được hằng ngày
 
-- [ ] T5 (AC-2): Đủ sáu bố cục, dời, co giãn, ẩn, hiện, lưu, khai báo trong config, tự thu gọn, trả lại cửa sổ cũ, `run layout`
+- [x] T5 (AC-2): Đủ sáu bố cục, dời, co giãn, ẩn, hiện, lưu, khai báo trong config, tự thu gọn, trả lại cửa sổ cũ, `run layout`
 - [ ] T6 (AC-3, AC-5): Sidebar đầy đủ, tạo phiên kèm worktree, xóa worktree an toàn, `run sidebar`, `run worktree`
 - [ ] T7 (AC-11): `actions.lua`, phím, bảng `Space jj`, trang `g?`, kiểm tra không đè phím của tác giả, `run keymaps`
 - [ ] T8 (AC-6, AC-13): Thông báo, nhảy tới phiên chờ, báo trạng thái cho herdr, `run notify`

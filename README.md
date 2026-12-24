@@ -4,7 +4,7 @@
 
 A desktop-style home for coding agents inside Neovim. Run several sessions, answer them, review their changes, and leave notes on the web page you are building, all without touching the mouse. Layouts are yours to rearrange, and agents keep working when the terminal closes. It combines existing plugins and adds the shell that ties them together.
 
-**Status: early proof.** One layout works with one agent, [omp](https://github.com/can1357/oh-my-pi): parallel sessions in git worktrees, a live chat, diffs before you approve, and a panel with the changes. The rest of this page describes where it is going.
+**Status: early proof.** It works with one agent, [omp](https://github.com/can1357/oh-my-pi): parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, and a panel with the changes. The rest of this page describes where it is going.
 
 ![A real session with omp waiting for approval](docs/work/abnormal/evidence/proof-ask.png)
 
@@ -16,6 +16,33 @@ nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
 ```
 
 `Space jo` opens and leaves the workspace. `Enter` sends, `Ctrl-j` starts a new line, `1` `2` `3` answer the agent, and `:Abnormal new <dir>` starts another session.
+
+## Layouts
+
+| Key | Does |
+|---|---|
+| `Space j1` to `j6` | Cockpit, Focus, Pair, Watch (up to three chats), Build, Web |
+| `Space j7` | The layout you saved |
+| `Space jl` | The next layout |
+| `Space js` `jd` `je` `jt` `jb` | Open, go to or close sessions, changes, code, terminal, browser |
+| `Space jc` `jp` | Go to the chat or the prompt |
+| `Space jz` | Zoom one panel, and go back |
+| `Space jw` | Save the arrangement on screen |
+
+Every panel is a normal window, so `Ctrl-w` moves and resizes it. Panels that do not fit a narrow terminal come back when it grows. A file opened from any panel lands in the code window. Your own layouts are plain data and take the keys `Space j8` and up:
+
+```lua
+require("abnormal").setup({
+  layout = "Review", -- the one to start with
+  layouts = {
+    {
+      name = "Review",
+      -- size is a number of cells, or a share when it is below 1. min hides a panel on narrower screens.
+      tree = { "row", { "changes", min = 100 }, { "col", { "chat" }, { "prompt", size = 5 }, size = 0.4 } },
+    },
+  },
+})
+```
 
 ## Wireframe
 
