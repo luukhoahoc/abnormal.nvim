@@ -8,6 +8,27 @@ local M = {}
 local file_limit = 30
 local new_file_bytes = 64 * 1024
 
+local escapes = { a = "\a", b = "\b", t = "\t", n = "\n", v = "\v", f = "\f", r = "\r" }
+
+-- Git writes a name with a quote, a tab or a backslash in quotes, and escapes these characters.
+local function unquote(name)
+  if not vim.startswith(name, '"') then
+    return name
+  end
+  return (name:sub(2, -2):gsub("\\(.)([0-7]?[0-7]?)", function(first, rest)
+    if first:find("[0-7]") then
+      return string.char(tonumber(first .. rest, 8))
+    end
+    return (escapes[first] or first) .. rest
+  end))
+end
+
+-- "diff --git a/<name> b/<name>" has the same name twice. Another line tells the new name of a renamed file.
+local function path_in_header(line)
+  local names = line:sub(#"diff --git " + 1)
+  return unquote(names:sub((#names + 3) / 2)):sub(#"b/" + 1)
+end
+
 -- Splits the output of git diff into { path, added, removed, lines, places }.
 -- places[index] is { number, old } for lines[index]. A removed line has its number in the old file.
 function M.parse(text)
@@ -15,9 +36,11 @@ function M.parse(text)
   local old_number, new_number
   for line in vim.gsplit(text, "\n", { plain = true, trimempty = true }) do
     if vim.startswith(line, "diff --git ") then
-      file = { path = line:match(" b/(.+)$"), added = 0, removed = 0, lines = {}, places = {} }
+      file = { path = path_in_header(line), added = 0, removed = 0, lines = {}, places = {} }
       files[#files + 1] = file
       in_hunk = false
+    elseif not in_hunk and (vim.startswith(line, "rename to ") or vim.startswith(line, "copy to ")) then
+      file.path = unquote(line:match("^%a+ to (.+)$"))
     elseif vim.startswith(line, "@@") then
       in_hunk = true
       old_number, new_number = line:match("^@@ %-(%d+),?%d* %+(%d+)")
@@ -128,9 +151,9 @@ function M.refresh(buf, session)
       rows.set(buf, { rows.row(""), rows.row("  This folder has no git history to compare with.", "AbDim") })
       return
     end
-    run({ "ls-files", "--others", "--exclude-standard" }, function(others)
+    run({ "ls-files", "-z", "--others", "--exclude-standard" }, function(others)
       local files = M.parse(diff.stdout)
-      for index, path in ipairs(vim.split(others.stdout or "", "\n", { trimempty = true })) do
+      for index, path in ipairs(vim.split(others.stdout or "", "\0", { trimempty = true })) do
         files[#files + 1] = index <= file_limit and read_new_file(session.worktree, path) or { path = path, new = true, lines = {} }
       end
       draw(buf, files)

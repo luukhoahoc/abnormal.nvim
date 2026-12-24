@@ -24,12 +24,37 @@ function M.read()
   return {}
 end
 
--- change(data) edits what is in the file now, so another Neovim keeps what it saved. Returns true on success.
-function M.update(change)
+-- Runs action while no other Neovim runs one. A lock file older than a few seconds was left by one that crashed.
+local function with_lock(action)
+  local lock = M.path() .. ".lock"
+  local file, _, reason
+  for _ = 1, 400 do
+    file, _, reason = vim.uv.fs_open(lock, "wx", tonumber("600", 8))
+    if file or reason ~= "EEXIST" then
+      break
+    end
+    local stat = vim.uv.fs_stat(lock)
+    if stat and os.time() - stat.mtime.sec > 5 then
+      vim.uv.fs_unlink(lock)
+    else
+      vim.uv.sleep(5)
+    end
+  end
+  local ok, result = pcall(action)
+  if file then
+    vim.uv.fs_close(file)
+    vim.uv.fs_unlink(lock)
+  end
+  if not ok then
+    error(result, 0)
+  end
+  return result
+end
+
+local function save(change)
   local data = M.read()
   data.version = version
   change(data)
-  vim.fn.mkdir(vim.fs.dirname(M.path()), "p")
   local temporary = M.path() .. "." .. vim.uv.os_getpid()
   local file, failure = io.open(temporary, "w")
   local ok = file ~= nil
@@ -44,6 +69,14 @@ function M.update(change)
     vim.notify("abnormal.nvim: could not save: " .. tostring(failure), vim.log.levels.ERROR)
   end
   return ok and true or false
+end
+
+-- change(data) edits what is in the file now, so another Neovim keeps what it saved. Returns true on success.
+function M.update(change)
+  vim.fn.mkdir(vim.fs.dirname(M.path()), "p")
+  return with_lock(function()
+    return save(change)
+  end)
 end
 
 return M

@@ -160,3 +160,25 @@ t.equal(view.current, nil)
 t.equal(vim.tbl_map(function(entry)
   return entry.title
 end, saved()), { "say four", "say three" }, "only the entry with the changed id is left of the three")
+
+-- Neovims that save at the same moment keep what the others wrote, also after one of them crashed while it saved.
+local state = require("abnormal.state")
+vim.fn.writefile({}, state.path() .. ".lock")
+assert(vim.uv.fs_utime(state.path() .. ".lock", 1, 1))
+local script = [[lua
+  vim.opt.runtimepath:prepend(vim.env.ROOT)
+  for index = 1, 50 do
+    require("abnormal.state").update(function(data)
+      data.marks = data.marks or {}
+      data.marks[vim.env.WRITER .. index] = true
+    end)
+  end
+]]
+local writers = vim.tbl_map(function(writer)
+  local command = { vim.v.progpath, "--headless", "-u", "NONE", "-i", "NONE", "-c", script:gsub("\n", " "), "-c", "qall!" }
+  return vim.system(command, { env = { ROOT = vim.fn.fnamemodify(package.searchpath("helpers", package.path), ":h:h"), WRITER = writer } })
+end, { "a", "b", "c" })
+for _, writer in ipairs(writers) do
+  t.equal(writer:wait().code, 0)
+end
+t.equal(vim.tbl_count(state.read().marks), 150)

@@ -175,6 +175,30 @@ review_config.export.on_export("1. other", {})
 vim.cmd("tabclose")
 t.equal(shown("prompt"), "my draft\n1. first\n2. second")
 
+-- Names that git writes in quotes or that look like the header of a diff, and a renamed file.
+local names = { "with space.txt", "tiếng việt.txt", 'quo"te.txt', "tab\there.txt", "back\\101.txt", "x b/in.txt" }
+vim.fn.mkdir(main .. "/x b", "p")
+for _, name in ipairs(names) do
+  vim.fn.writefile({ "a" }, main .. "/" .. name)
+end
+vim.fn.writefile({ "a", "b", "c", "d" }, main .. "/old.txt")
+t.git(main, "add", ".")
+t.git(main, "commit", "-q", "-m", "names")
+for _, name in ipairs(names) do
+  vim.fn.writefile({ "changed" }, main .. "/" .. name)
+end
+t.git(main, "mv", "old.txt", 'a "longer" name.txt')
+vim.fn.writefile({ "new" }, main .. '/new "file".txt')
+workspace.new_session({ cwd = main })
+press("<Esc>")
+t.wait(function()
+  return shown("changes"):find('A new "file".txt', 1, true)
+end, "the new file is listed")
+for _, name in ipairs(names) do
+  assert(shown("changes"):find("M " .. name .. "\n", 1, true), name)
+end
+assert(shown("changes"):find('M a "longer" name.txt', 1, true))
+
 -- Line numbers after more than one hunk.
 local files = changes.parse("diff --git a/x b/x\n@@ -1,2 +1,3 @@\n a\n+b\n c\n@@ -10 +11,0 @@\n-d\n")
 t.equal(files[1].places, { { number = 1, old = false }, { number = 2, old = false }, { number = 3, old = false }, {}, { number = 10, old = true } })
