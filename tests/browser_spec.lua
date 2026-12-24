@@ -23,6 +23,7 @@ end
 local python = vim.trim(vim.fn.system({ "python3", "-c", "import sys; print(sys.executable)" }))
 vim.uv.fs_symlink(python, folder .. "/bin/python3")
 vim.env.PATH = folder .. "/bin"
+vim.env.TMUX_PANE = nil
 
 -- What the panel sent to the terminal: the images, and the numbers of those that are not deleted yet.
 local shows_images, in_tmux = false, false
@@ -268,6 +269,24 @@ t.equal(#images, count, "nothing is drawn without a terminal")
 in_tmux = true
 api.nvim_exec_autocmds("UIEnter", {})
 wait_for_page("text", "away")
+
+-- tmux gets a new terminal without a word to Neovim.
+local function attach(client)
+  vim.fn.writefile({ client }, folder .. "/clients.new")
+  vim.uv.fs_rename(folder .. "/clients.new", folder .. "/clients")
+end
+attach("/dev/pts/1 100")
+vim.fn.writefile({ "#!/bin/sh", "while read -r line; do echo \"$line\"; done < \"$FAKE_BROWSER/clients\"" }, folder .. "/bin/tmux")
+vim.uv.fs_chmod(folder .. "/bin/tmux", 493)
+vim.env.TMUX_PANE = "%1"
+settle()
+count = #images
+settle()
+t.equal(#images, count)
+attach("/dev/pts/1 200")
+t.wait(function()
+  return #images > count
+end, "the new terminal gets the page")
 
 browser.close()
 t.equal(log()[#log()], "close")

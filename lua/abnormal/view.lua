@@ -701,7 +701,7 @@ local function set_autocommands()
     vim.schedule(browser.terminal_changed)
   end)
   on("UILeave", browser.terminal_gone)
-  -- tmux forgets the image while another window is in front, and when it is attached again.
+  -- tmux drops new images while another window is in front.
   on("FocusGained", function()
     browser.refresh(true)
   end)

@@ -1,5 +1,20 @@
 # Browser panel trials
 
+## The panel of the plugin
+
+`SCREENSHOT=grim scripts/close_terminal.sh` opened a page of one colour in the panel, closed the terminal while the fake agent answered, opened a new terminal, and measured the colour on the screen each time. Then it quit Neovim and looked for the processes of the browser.
+
+| Terminal | `bin/abnormal` alone | tmux 3.8 | herdr 0.9.5 |
+|---|---|---|---|
+| Ghostty 1.4.0 | page before and after, 18 processes ended | same | same |
+| kitty 0.51.1 | same | same | same |
+
+The first run failed in tmux. When a terminal is closed and another one attaches, tmux 3.8 sends Neovim no event at all, so the panel stayed empty. The panel now asks tmux for its clients while it is open.
+
+With `allow-passthrough off` the panel names the setting, and the chat and the prompt next to it work.
+
+## The wireframe
+
 The browser panel of the wireframe (`wireframe-browser.lua`) on Linux with Neovim 0.12.6, Ghostty 1.4.0 on a headless display, agent-browser 0.45.1, tmux 3.8 and herdr 0.9.5. Keys were sent to Neovim over its socket and the screen was captured from the display.
 
 ![Letters for picking an element](wireframe-web-hints.png)

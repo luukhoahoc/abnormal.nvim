@@ -115,11 +115,36 @@ function M.refresh(force)
   end)
 end
 
+-- tmux says nothing when its terminal is closed and it is attached again from a new one, which has no images.
+local tmux_clients
+local function watch_tmux()
+  if not vim.env.TMUX_PANE or vim.fn.executable("tmux") == 0 then
+    return
+  end
+  local command = { "tmux", "list-clients", "-t", vim.env.TMUX_PANE, "-F", "#{client_tty} #{client_created}" }
+  vim.system(command, { text = true }, vim.schedule_wrap(function(result)
+    local clients = result.stdout
+    if result.code ~= 0 or clients == tmux_clients then
+      return
+    end
+    local is_first = tmux_clients == nil
+    tmux_clients = clients
+    if clients == "" then
+      M.terminal_gone()
+    elseif not is_first then
+      M.terminal_changed()
+    end
+  end))
+end
+
 local function start_refreshing()
   if not timer then
     timer = vim.uv.new_timer()
     timer:start(poll_delay, poll_delay, vim.schedule_wrap(function()
-      M.refresh(false)
+      if window() then
+        watch_tmux()
+        M.refresh(false)
+      end
     end))
   end
 end

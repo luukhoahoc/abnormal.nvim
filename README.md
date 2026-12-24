@@ -140,7 +140,7 @@ Press `Space j6` for the Web layout and `Space jj` for every action. In the brow
 
 ## Terminal
 
-Use [Ghostty](https://ghostty.org) or [kitty](https://sw.kovidgoyal.net/kitty/). The browser panel needs a terminal that supports the kitty graphics protocol with Unicode placeholders, and [agent-browser](https://github.com/vercel-labs/agent-browser). Everything else works in any terminal. Only Ghostty has been tested so far.
+Use [Ghostty](https://ghostty.org) or [kitty](https://sw.kovidgoyal.net/kitty/). The browser panel needs a terminal that supports the kitty graphics protocol with Unicode placeholders, and [agent-browser](https://github.com/vercel-labs/agent-browser). Everything else works in any terminal.
 
 | Inside | Setting |
 |---|---|
