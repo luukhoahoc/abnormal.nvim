@@ -152,6 +152,18 @@ workspace.toggle()
 workspace.toggle()
 t.equal(sizes(), mine)
 
+-- A visit to another tab page, which has a tab line, changes nothing either.
+t.equal(vim.o.equalalways, false)
+vim.cmd("tabnew")
+t.equal(vim.o.equalalways, true)
+vim.cmd("redraw | tabclose")
+settle()
+t.equal(sizes(), mine)
+vim.cmd("tabnew | redraw | tabprevious")
+settle()
+t.equal(sizes(), mine)
+vim.cmd("$tabclose")
+
 -- Saving, and reading it back in a new Neovim.
 press(" jw")
 t.equal(layout.current, "Mine")

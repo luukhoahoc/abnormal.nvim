@@ -18,6 +18,26 @@ function M.draw_hint(buf, session)
   end
 end
 
+-- Adds text below what is already written. previous is an older version of the text, which it replaces.
+function M.add(buf, session, text, previous)
+  local content = vim.trim(table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n"))
+  local first, last = nil, nil
+  if previous then
+    first, last = content:find(previous, 1, true)
+  end
+  if first then
+    content = content:sub(1, first - 1) .. text .. content:sub(last + 1)
+  else
+    content = content == "" and text or content .. "\n" .. text
+  end
+  local lines = vim.split(content, "\n", { plain = true })
+  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  M.draw_hint(buf, session)
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    api.nvim_win_set_cursor(win, { #lines, #lines[#lines] })
+  end
+end
+
 -- True when the selected item of the completion menu would change the text before the cursor.
 local function completes_more()
   if vim.fn.pumvisible() == 0 then

@@ -550,6 +550,19 @@ function M.toggle_panel(panel)
   end
 end
 
+function M.open_file(path, line)
+  local win = M.go_to("code")
+  code_buffer = vim.fn.bufadd(path)
+  vim.bo[code_buffer].buflisted = true
+  show_code(win)
+  use_session_folder(win, M.current)
+  if line then
+    api.nvim_win_set_cursor(win, { math.min(line, api.nvim_buf_line_count(code_buffer)), 0 })
+    vim.cmd("normal! zz")
+  end
+  M.draw()
+end
+
 -- These options have no per-window value, so they change only while the workspace tab is in front.
 local tab_options = { laststatus = 3, showmode = false, showtabline = 0, equalalways = false, pumheight = 10 }
 
@@ -565,9 +578,12 @@ local function apply_tab_options()
 end
 
 local function restore_tab_options()
+  -- Turning 'equalalways' on makes all windows of this tab page equally large.
+  local sizes = vim.fn.winrestcmd()
   for name, value in pairs(saved_options or {}) do
     vim.o[name] = value
   end
+  vim.cmd(sizes)
   saved_options = nil
 end
 

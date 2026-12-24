@@ -29,6 +29,14 @@ nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
 
 `Space` stands for your leader key. A key you have already mapped stays yours, and the action is still there as a command, for example `:Abnormal zoom`. In the sessions panel, `s` groups by project, `x` closes a session and `D` deletes its worktree. Git refuses that while the worktree has uncommitted changes.
 
+## Changes and review
+
+The changes panel shows what git sees in the worktree of the open session, with new files included. `]c` and `[c` move between changes, `Enter` opens the file at that line, and `c` puts a comment on a line or a selection into the prompt. Nothing is sent until you send the prompt.
+
+`Space jr` opens the same changes side by side with [codediff.nvim](https://github.com/esmuellert/codediff.nvim) and [review.nvim](https://github.com/georgeguimaraes/review.nvim). There `i` adds a comment, and `q` puts all of them into the prompt and comes back. codediff.nvim downloads a small library from GitHub the first time.
+
+## Notifications
+
 A session that is out of sight sends a message when it ends or needs you. Without focus, terminals that support it show a desktop notification. In herdr, its sidebar shows the state of the workspace.
 
 ## Agents and permissions

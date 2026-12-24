@@ -13,7 +13,7 @@ local function lazy(name)
     end,
   })
 end
-local view, workspace = lazy("abnormal.view"), lazy("abnormal.workspace")
+local changes, view, workspace = lazy("abnormal.changes"), lazy("abnormal.view"), lazy("abnormal.workspace")
 
 local function call(module, name, ...)
   local arguments = { ... }
@@ -42,6 +42,7 @@ M.global = {
   { id = "chat", key = "c", text = "Chat", run = call(view, "go_to", "chat") },
   { id = "prompt", key = "p", text = "Prompt", run = call(view, "go_to", "prompt") },
   { id = "changes", key = "d", text = "Changes panel", run = call(view, "toggle_panel", "changes") },
+  { id = "review", key = "r", text = "Review the changes side by side", run = call(workspace, "review") },
   { id = "code", key = "e", text = "Code panel", run = call(view, "toggle_panel", "code") },
   { id = "terminal", key = "t", text = "Terminal panel", run = call(view, "toggle_panel", "terminal") },
   { id = "browser", key = "b", text = "Browser panel", run = call(view, "toggle_panel", "browser") },
@@ -76,7 +77,12 @@ M.panels = {
     { key = "1 2 3", text = "Answer the agent when the prompt is empty", hint = "answer" },
     { key = "<C-c>", text = "Stop the agent", hint = "stop", run = call(workspace, "stop_agent") },
   },
-  changes = {},
+  changes = {
+    { key = "c", modes = { "n", "x" }, text = "Comment on the line or the selected lines", hint = "comment", run = call(workspace, "comment_on_changes") },
+    { key = "<CR>", text = "Open the file at this line", hint = "open file", run = call(workspace, "open_changed_file") },
+    { key = "]c", text = "Next change", hint = "next", run = call(changes, "go_to_change", 1) },
+    { key = "[c", text = "Previous change", run = call(changes, "go_to_change", -1) },
+  },
   browser = {},
 }
 
@@ -153,7 +159,7 @@ end
 function M.map_panel(buf, panel)
   for _, action in ipairs(M.panels[panel]) do
     if action.run then
-      vim.keymap.set("n", action.key, action.run, { buffer = buf, nowait = true, desc = action.text })
+      vim.keymap.set(action.modes or "n", action.key, action.run, { buffer = buf, nowait = true, desc = action.text })
     end
   end
   vim.keymap.set("n", "g?", call(workspace, "show_keys"), { buffer = buf, desc = "Every key" })

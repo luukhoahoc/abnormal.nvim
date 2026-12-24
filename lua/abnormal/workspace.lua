@@ -1,9 +1,11 @@
 -- What the user can do with sessions, worktrees and prompts. actions.lua maps the keys.
 local agents = require("abnormal.agents")
 local blocks = require("abnormal.blocks")
+local changes = require("abnormal.changes")
 local palette = require("abnormal.palette")
 local permissions = require("abnormal.permissions")
 local prompt = require("abnormal.prompt")
+local review = require("abnormal.review")
 local sidebar = require("abnormal.sidebar")
 local store = require("abnormal.store")
 local terminal = require("abnormal.terminal")
@@ -234,6 +236,76 @@ function M.open_palette()
 end
 
 M.show_keys = palette.show_keys
+
+-- Changes -------------------------------------------------------------------
+
+-- Returns false when the session has no prompt, for example because its agent did not start.
+local function add_to_prompt(session, text, previous)
+  local buf = agents.prompt_buffer(session)
+  if not buf then
+    vim.notify(session.agent .. " is not running, so there is no prompt to add this to")
+    return false
+  end
+  prompt.add(buf, session, text, previous)
+  return true
+end
+
+function M.comment_on_changes()
+  local session = view.current
+  local first, last = vim.fn.line("v"), vim.fn.line(".")
+  if vim.fn.mode():lower() == "v" then
+    vim.cmd("normal! \27")
+  end
+  if first > last then
+    first, last = last, first
+  end
+  -- The agent reads paths from its own folder, which may be below the worktree.
+  local folder = session and session.cwd ~= session.worktree and session.worktree .. "/" or ""
+  local label, description = changes.describe(first, last, folder)
+  if not session or not label then
+    vim.notify("Put the cursor on a changed file, or select lines of one file")
+    return
+  end
+  vim.ui.input({ prompt = ("Comment on %s: "):format(label) }, function(comment)
+    comment = vim.trim(comment or "")
+    if comment ~= "" then
+      add_to_prompt(session, ("- %s: %s"):format(description, comment))
+    end
+  end)
+end
+
+function M.open_changed_file()
+  local place = changes.place_under_cursor()
+  if place and view.current then
+    view.open_file(vim.fs.joinpath(view.current.worktree, place.path), place.number)
+  end
+end
+
+function M.review()
+  local session = view.current
+  if not session then
+    return
+  end
+  -- The review belongs to the folder of the window it starts from.
+  view.go_to("chat")
+  local exported
+  review.open(session, {
+    on_comments = function(text)
+      if session.cwd ~= session.worktree then
+        text = ("Paths below are relative to %s.\n"):format(session.worktree) .. text
+      end
+      if add_to_prompt(session, text, exported) then
+        exported = text
+      end
+    end,
+    on_close = function()
+      if not session.closed then
+        M.show_session(session)
+        view.go_to("prompt")
+      end
+    end,
+  })
+end
 
 -- Sidebar. Headings stand for the open session.
 
