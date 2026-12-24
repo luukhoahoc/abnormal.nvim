@@ -6,6 +6,7 @@ local changes = require("abnormal.changes")
 local chat = require("abnormal.chat")
 local config = require("abnormal.config")
 local herdr = require("abnormal.herdr")
+local history = require("abnormal.history")
 local layout = require("abnormal.layout")
 local notify = require("abnormal.notify")
 local prompt = require("abnormal.prompt")
@@ -324,7 +325,7 @@ local function show_chats(previous)
   local wins = windows.list("chat")
   local picked = previous
   if #previous ~= #wins or not vim.list_contains(previous, M.current) then
-    picked = vim.list_slice(store.sessions, 1, #wins)
+    picked = vim.list_slice(store.opened(), 1, #wins)
     if #wins > 0 and M.current and not vim.list_contains(picked, M.current) then
       picked[#wins] = M.current
     end
@@ -780,6 +781,14 @@ function M.open()
       actions.map_panel(panel_buffers[panel], panel)
     end
     notify.watch_focus()
+    history.restore()
+    local roots = {}
+    for _, session in ipairs(store.sessions) do
+      if session.root and not roots[session.root] then
+        roots[session.root] = true
+        M.refresh_worktrees(session.root)
+      end
+    end
     layout.current = layout.find(config.options.layout) and config.options.layout or "Cockpit"
   end
   if vim.bo.buftype == "" then

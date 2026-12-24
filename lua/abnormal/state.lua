@@ -24,9 +24,11 @@ function M.read()
   return {}
 end
 
--- Reads again before writing, so another Neovim keeps the fields it saved. Returns true on success.
-function M.update(fields)
-  local data = vim.tbl_extend("force", M.read(), fields, { version = version })
+-- change(data) edits what is in the file now, so another Neovim keeps what it saved. Returns true on success.
+function M.update(change)
+  local data = M.read()
+  data.version = version
+  change(data)
   vim.fn.mkdir(vim.fs.dirname(M.path()), "p")
   local temporary = M.path() .. "." .. vim.uv.os_getpid()
   local file, failure = io.open(temporary, "w")

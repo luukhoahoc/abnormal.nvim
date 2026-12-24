@@ -155,7 +155,9 @@ end
 function M.save(tree)
   M.all()[saved_index] = { name = saved_name, tree = tree }
   M.current = saved_name
-  return state.update({ layout = to_json(tree) })
+  return state.update(function(data)
+    data.layout = to_json(tree)
+  end)
 end
 
 -- Building ------------------------------------------------------------------

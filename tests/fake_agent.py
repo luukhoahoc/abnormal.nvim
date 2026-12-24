@@ -149,10 +149,18 @@ for line in sys.stdin:
     elif method == "session/load":
         session = params["sessionId"]
         sessions[session] = params["cwd"]
-        update(session, "user_message_chunk", content={"type": "text", "text": "an old message"})
-        say(session, "an old answer")
         log("load", session)
+        if session == "forgotten":
+            send({"id": request, "error": {"code": -32602, "message": "No such session"}})
+            continue
+        update(session, "user_message_chunk", content={"type": "text", "text": "an old message"})
+        update(session, "user_message_chunk", content={"type": "text", "text": "agentic://environment\n<context ref=\"agentic://environment\">\n<environment_info>\n- Platform: Linux\n</environment_info>\n</context>"})
+        update(session, "tool_call", toolCallId="old-edit", title="notes.txt", kind="edit", status="pending", rawInput={"path": "notes.txt", "content": "one\ntwo\n"})
+        update(session, "tool_call_update", toolCallId="old-edit", status="completed")
+        say(session, "an old answer")
+        update(session, "tool_call", toolCallId="old-run", title="$ sleep 100", kind="execute", status="in_progress", rawInput={"command": "sleep 100"})
         send({"id": request, "result": with_modes({}, session)})
+        update(session, "usage_update", used=1200, size=200000)
     elif method == "session/close":
         log("close", params["sessionId"])
         send({"id": request, "result": {}})

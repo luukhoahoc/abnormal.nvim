@@ -134,6 +134,15 @@ press(" jb")
 t.equal(panels(), "sessions chat prompt browser", "the browser takes the place of the changes")
 t.equal(api.nvim_win_get_width(window("sessions")), 34)
 
+-- Coming back from another tab page keeps the width of a panel that has no fixed size.
+press(" j1")
+settle()
+local cockpit = sizes()
+vim.cmd("tabnew | redraw | tabclose")
+settle()
+t.equal(sizes(), cockpit)
+press(" jb")
+
 -- Moved and resized windows survive a small screen, and come back after leaving the workspace.
 api.nvim_win_close(window("browser"), true)
 vim.wait(50)

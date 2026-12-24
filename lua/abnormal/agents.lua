@@ -62,7 +62,7 @@ local function on_tool(session, call)
     fields[call.status == "pending" and "input" or "output"] = call.body
   end
   if (call.kind or previous and previous.tool) == "edit" then
-    fields.edits = edits.from_call(call, session.cwd)
+    fields.edits = edits.from_call(call, not session.restoring and session.cwd or nil)
     fields.path = fields.path or fields.edits and fields.edits[1].path
   end
   store.tool(session, call.tool_call_id, fields)
@@ -82,6 +82,19 @@ local function mode_option(options)
   return {}
 end
 
+-- agentic.nvim adds a description of the folder to the first message, and each agent stores it in its own way.
+local environment_titles = { '<context ref="agentic://environment">', "Content of agentic://environment:", "agentic://environment" }
+
+local function without_environment(text)
+  local before = text:match("^(.-)%s*<environment_info>\n%- Platform: ")
+  for _, title in ipairs(before and environment_titles or {}) do
+    if vim.endswith(before, title) then
+      before = before:sub(1, -#title - 1):gsub("%s+$", "")
+    end
+  end
+  return before or text
+end
+
 local text_kinds = { agent_message_chunk = "text", agent_thought_chunk = "thought" }
 
 local function on_update(session, update, replaying)
@@ -91,6 +104,10 @@ local function on_update(session, update, replaying)
   end
   if kind and update.content and update.content.text then
     store.append(session, kind, update.content.text)
+    if kind == "user" then
+      local block = session.blocks[#session.blocks]
+      block.lines = vim.split(without_environment(table.concat(block.lines, "\n")), "\n", { plain = true })
+    end
   elseif update.sessionUpdate == "usage_update" then
     store.set(session, { usage = { used = update.used, size = update.size } })
   elseif update.sessionUpdate == "session_info_update" and type(update.title) == "string" and update.title ~= "" then
@@ -326,6 +343,14 @@ local function send_queue(session)
   end, queue))
 end
 
+local function become_ready(session)
+  store.set(session, { state = "idle" })
+  if session.restoring then
+    store.finish_restoring(session)
+  end
+  send_queue(session)
+end
+
 -- nil when the session is already in the right mode.
 local function needed_mode(session)
   local rule = permissions.rule(session.agent, session.permission)
@@ -348,8 +373,7 @@ local function set_mode(session, mode)
       return
     end
     session.mode = mode
-    store.set(session, { state = "idle" })
-    send_queue(session)
+    become_ready(session)
   end)
   local option = manager.config_options.mode
   if option then
@@ -386,8 +410,7 @@ local function open(session, spec, on_failure)
     if mode then
       set_mode(session, mode)
     else
-      store.set(session, { state = "idle" })
-      send_queue(session)
+      become_ready(session)
     end
   end, function()
     session.manager = nil
@@ -432,6 +455,24 @@ local function reopen(session)
   store.set(session, {})
   old.session_id = nil
   require("agentic.session_registry").destroy(old.session_key)
+end
+
+-- Opens a session of an earlier run of Neovim. The agent sends the whole conversation again.
+-- Returns false after telling the user why nothing was started.
+function M.resume(session)
+  if not M.setup() then
+    return false
+  elseif vim.fn.isdirectory(session.cwd) == 0 then
+    vim.notify(session.cwd .. " no longer exists, so this session cannot go on", vim.log.levels.WARN)
+    return false
+  end
+  session.blocks = {}
+  session.restoring = true
+  store.set(session, { state = "starting" })
+  open(session, { kind = "load", session_id = session.acp_id, title = session.title }, function()
+    store.finish_turn(session, session.agent .. " could not open this conversation. Press Enter on it in the sessions panel to try again.")
+  end)
+  return true
 end
 
 -- An agent keeps an open session in memory, and would not notice that another process continued it.

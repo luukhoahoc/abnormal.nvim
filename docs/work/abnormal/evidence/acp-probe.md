@@ -93,3 +93,16 @@ For agy, A ran with a `--gemini-dir` that held a strict `settings.json` and link
 | agy | 2, 1, 0, 2 | all but the refused one | yes |
 
 agy also asks before it reads a file, which explains the higher numbers.
+
+## Opening a session again
+
+`scripts/live_resume.lua` told each agent a word, had it write a file and run a command, and stopped Neovim. A second Neovim loaded the session with `session/load` and asked for the word.
+
+| Agent | Replayed | Remembered the word |
+|---|---|---|
+| omp | messages, thoughts, the edit as its full new content, the command with its output | yes |
+| Codex | messages, thoughts, commands without their output | yes |
+| Claude Code, through a third-party endpoint and a GPT-6 Luna model | messages, the edit as a diff, the command with its output | yes |
+| agy | messages, thoughts, the edit as a diff, the command with its output | yes |
+
+All of them also replay the `<environment_info>` text that agentic.nvim adds to the first message, each with other text around it. abnormal.nvim cuts it out.

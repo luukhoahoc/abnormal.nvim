@@ -40,7 +40,7 @@ local function send(state)
 end
 
 function M.update()
-  if not vim.env.HERDR_PANE_ID or vim.env.HERDR_PANE_ID == "" or #store.sessions == 0 and not reported then
+  if not vim.env.HERDR_PANE_ID or vim.env.HERDR_PANE_ID == "" or #store.opened() == 0 and not reported then
     return
   end
   local state = combined_state()

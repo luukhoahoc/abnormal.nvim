@@ -2,6 +2,7 @@
 local agents = require("abnormal.agents")
 local blocks = require("abnormal.blocks")
 local changes = require("abnormal.changes")
+local history = require("abnormal.history")
 local palette = require("abnormal.palette")
 local permissions = require("abnormal.permissions")
 local prompt = require("abnormal.prompt")
@@ -40,12 +41,13 @@ end
 
 -- Closes the session here. The agent keeps its own history of the conversation.
 local function close_session(session)
-  local index = 1
-  while store.sessions[index] ~= session do
-    index = index + 1
-  end
-  local neighbour = store.sessions[index + 1] or store.sessions[index - 1]
+  local opened = store.opened()
+  local index = vim.fn.index(vim.tbl_map(function(other)
+    return other.id
+  end, opened), session.id) + 1
+  local neighbour = opened[index + 1] or opened[index - 1]
   store.remove_session(session)
+  history.forget(session)
   view.drop_session(session, neighbour)
 end
 
@@ -197,10 +199,17 @@ end
 function M.toggle()
   if windows.is_visible() then
     view.leave()
-  elseif #store.sessions == 0 then
-    M.new_session({})
-  else
-    view.open()
+    return
+  end
+  local cwd = vim.fn.getcwd()
+  view.open()
+  if not view.current then
+    local last = history.last_in(cwd)
+    if last then
+      M.show_session(last)
+    else
+      M.new_session({ cwd = cwd })
+    end
   end
 end
 
@@ -225,13 +234,30 @@ function M.next_session()
   M.show_session(target)
 end
 
+-- Returns false when the session is from an earlier run and cannot be opened.
+local function resume(session)
+  if history.is_open_elsewhere(session) then
+    vim.notify("This session is open in another Neovim")
+    return false
+  end
+  local started = agents.resume(session)
+  if started then
+    history.save(session)
+  end
+  return started
+end
+
 function M.show_session(session)
   view.open()
+  if session.acp_id and not session.manager and not resume(session) then
+    return
+  end
   view.open_session(session)
   view.go_to("chat")
 end
 
 function M.open_palette()
+  history.restore()
   palette.open(M.show_session, view.go_to)
 end
 

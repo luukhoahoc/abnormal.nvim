@@ -13,6 +13,7 @@ local looks = {
   done = { icon = "✓", highlight = "AbGreen" },
   idle = { icon = "○", highlight = "AbDim" },
   error = { icon = "✗", highlight = "AbRed" },
+  saved = { icon = "◌", highlight = "AbDim" },
 }
 local groups = {
   { title = "NEEDS YOU", highlight = "AbYellow", states = { "waiting" } },
@@ -20,6 +21,7 @@ local groups = {
   { title = "FAILED", highlight = "AbRed", states = { "error" } },
   { title = "DONE", highlight = "AbGreen", states = { "done" } },
   { title = "READY", highlight = "AbDim", states = { "idle" } },
+  { title = "EARLIER", highlight = "AbDim", states = { "saved" } },
 }
 
 function M.icon(session)
@@ -53,7 +55,7 @@ local function session_row(session, selected, indent, detail, width)
   return {
     segments = {
       { indent .. M.icon(session) .. " ", looks[session.state].highlight },
-      { blocks.shorten(session.title, width - #indent - 2 - #right), "AbStrong" },
+      { blocks.shorten(session.title, width - #indent - 2 - #right), session.state ~= "saved" and "AbStrong" or nil },
     },
     line = selected,
     right = { right, "AbDim" },

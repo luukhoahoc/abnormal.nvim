@@ -101,6 +101,10 @@ function Chat:flush()
     end
     line = line + #self.rows[index]
   end
+  -- A conversation that failed to load starts over with fewer blocks.
+  while #self.rows > #session.blocks do
+    rows.replace(self.buf, line, table.remove(self.rows, #session.blocks + 1), {})
+  end
   self.dirty = {}
   self:draw_tail()
   if api.nvim_buf_line_count(self.buf) ~= lines_before then

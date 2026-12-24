@@ -29,6 +29,12 @@ nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
 
 `Space` stands for your leader key. A key you have already mapped stays yours, and the action is still there as a command, for example `:Abnormal zoom`. In the sessions panel, `s` groups by project, `x` closes a session and `D` deletes its worktree. Git refuses that while the worktree has uncommitted changes.
 
+## Sessions of last time
+
+Close Neovim and your sessions wait under `EARLIER` in the sessions panel. The newest one of the current folder opens by itself. `Enter` opens another one: its agent starts, sends the conversation again and goes on in the same worktree with the same permissions. Only the 50 newest are listed. `x` takes a session off the list, and the agent still keeps its conversation.
+
+The list is in `stdpath("data")/abnormal/state.json`. It holds folders and titles, never messages.
+
 ## Changes and review
 
 The changes panel shows what git sees in the worktree of the open session, with new files included. `]c` and `[c` move between changes, `Enter` opens the file at that line, and `c` puts a comment on a line or a selection into the prompt. Nothing is sent until you send the prompt.

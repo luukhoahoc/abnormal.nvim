@@ -1,6 +1,7 @@
 -- Every session and what happened in it, as plain data. Nothing here touches a window or a buffer.
 --
--- Session states: starting, idle, working, waiting, done, error.
+-- Session states: starting, idle, working, waiting, done, error, and saved for one of an earlier run of Neovim
+-- that has not been opened yet.
 -- Block kinds:
 --   { kind = "user" | "text" | "thought" | "error", lines = { ... } }
 --   { kind = "tool", id, tool, status, title, path, input, output, edits, ask, rejected }
@@ -25,7 +26,10 @@ local function changed(session, index)
 end
 
 local function touch(session, index)
-  session.updated_at = os.time()
+  -- Loading an old conversation does not make it new.
+  if not session.restoring then
+    session.updated_at = os.time()
+  end
   changed(session, index)
 end
 
@@ -50,11 +54,12 @@ function M.remove_session(session)
   end, M.sessions)
 end
 
+-- Leaves the time alone, because agents also send titles and token counts when nothing happens.
 function M.set(session, fields)
   for name, value in pairs(fields) do
     session[name] = value
   end
-  touch(session)
+  changed(session)
 end
 
 local function add_block(session, block)
@@ -131,7 +136,7 @@ function M.begin_turn(session)
   M.set(session, { state = "working", started_at = os.time() })
 end
 
-function M.finish_turn(session, error_message)
+local function stop_tools(session)
   for index, block in ipairs(session.blocks) do
     if block.kind == "tool" and (block.ask or block.status == "pending" or block.status == "in_progress") then
       block.ask = nil
@@ -139,10 +144,29 @@ function M.finish_turn(session, error_message)
       changed(session, index)
     end
   end
+end
+
+-- The history of a conversation that was interrupted may end in the middle of a step.
+function M.finish_restoring(session)
+  stop_tools(session)
+  session.restoring = false
+end
+
+function M.finish_turn(session, error_message)
+  stop_tools(session)
   if error_message then
     M.add_text(session, "error", error_message)
   end
-  M.set(session, { state = error_message and "error" or "done" })
+  session.state = error_message and "error" or "done"
+  touch(session)
+  session.restoring = false
+end
+
+-- Sessions with an agent, without those of an earlier run that nobody opened.
+function M.opened()
+  return vim.tbl_filter(function(session)
+    return session.state ~= "saved"
+  end, M.sessions)
 end
 
 function M.count(state)

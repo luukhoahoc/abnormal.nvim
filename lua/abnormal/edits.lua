@@ -77,6 +77,7 @@ local function without_last_blank(lines)
 end
 
 -- call is a tool call from agentic.nvim: either it has diffs, or its body is the raw input as JSON.
+-- cwd is nil for a call from long ago, because the file on disk is no longer the one from before the edit.
 function M.from_call(call, cwd)
   if call.diffs and #call.diffs > 0 then
     return vim.tbl_map(function(diff)
@@ -94,7 +95,7 @@ function M.from_call(call, cwd)
     return M.parse_omp(input.input)
   end
   if type(input.path) == "string" and type(input.content) == "string" then
-    return { { path = input.path, old = read_lines(input.path, cwd), new = split(input.content) } }
+    return { { path = input.path, old = cwd and read_lines(input.path, cwd) or {}, new = split(input.content) } }
   end
 end
 
