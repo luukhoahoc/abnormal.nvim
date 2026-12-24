@@ -108,6 +108,24 @@ answer='(function() local b = require([[abnormal.view]]).current.blocks; return 
 # The last line of the answer has to be visible, not only stored.
 on_screen="(function() for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do if vim.w[win].abnormal_panel == [[chat]] then return vim.api.nvim_win_call(win, function() return table.concat(vim.fn.getline([[w0]], [[w\$]]), [[ ]]):find([[$expected]], 1, true) ~= nil end) end end end)()"
 
+# How many terminals show the case. Neovim itself only knows this when nothing sits between it and the terminal.
+terminals() {
+  case $1 in
+    server) ask '#vim.api.nvim_list_uis()' ;;
+    tmux) tmux -L "$name" list-clients 2>/dev/null | wc -l ;;
+    herdr) pgrep -cP "$terminal_pid" || true ;;
+  esac
+}
+
+# Waits up to 20 seconds.
+wait_for_terminals() {
+  for _ in $(seq 1 100); do
+    [ "$(terminals "$1")" = "$2" ] && return
+    sleep 0.2
+  done
+  fail "$1" "$(terminals "$1") terminals are attached, not $2"
+}
+
 # try <case> <command that opens the terminal>...
 try() {
   local case=$1
@@ -131,10 +149,12 @@ try() {
   sleep 2
   wait_for "$case" "$state" working
   close_terminal
+  wait_for_terminals "$case" 0
   [ "$(ask "$state")" = working ] || fail "$case" "the agent stopped when the terminal closed"
   wait_for "$case" "$state" done
   [ "$(ask "$answer")" = "$expected" ] || fail "$case" "the answer ends with $(ask "$answer")"
   open_terminal "$@"
+  wait_for_terminals "$case" 1
   wait_for "$case" "$on_screen" true
   echo "ok $case: $agent finished without a terminal, and the answer is there after coming back"
   local browser=
@@ -145,6 +165,7 @@ try() {
   [ -z "${ON_REOPEN:-}" ] || sh -c "$ON_REOPEN" "$case"
   ask 'vim.schedule(function() vim.cmd([[qall!]]) end)' >/dev/null
   sleep 2
+  [ -z "$(ask 1)" ] || fail "$case" "Neovim is still running"
   if [ -n "$browser" ]; then
     # shellcheck disable=SC2086
     [ -z "$(ps -o pid= -p "$(echo $browser | tr ' ' ,)")" ] || fail "$case" "the browser is still running"
