@@ -1,8 +1,10 @@
+-- The list of sessions, grouped by what they need or by project and worktree.
 local blocks = require("abnormal.blocks")
 local rows = require("abnormal.rows")
 local store = require("abnormal.store")
+local worktree = require("abnormal.worktree")
 
-local M = {}
+local M = { by_project = false }
 
 local looks = {
   waiting = { icon = "●", highlight = "AbYellow" },
@@ -36,35 +38,100 @@ local function age(session)
     return seconds .. "s"
   elseif seconds < 3600 then
     return math.floor(seconds / 60) .. "m"
+  elseif seconds < 86400 then
+    return math.floor(seconds / 3600) .. "h"
   end
-  return math.floor(seconds / 3600) .. "h"
+  return math.floor(seconds / 86400) .. "d"
 end
 
--- Returns a map from line number to session, for the keys in the sidebar.
-function M.draw(buf, current, width)
-  local shown, by_line = { rows.row("") }, {}
+local function session_row(session, selected, indent, detail, width)
+  local right = " " .. detail .. age(session) .. "  "
+  return {
+    segments = {
+      { indent .. M.icon(session) .. " ", looks[session.state].highlight },
+      { blocks.shorten(session.title, width - #indent - 2 - #right), "AbStrong" },
+    },
+    line = selected,
+    right = { right, "AbDim" },
+  }
+end
+
+local function add_states(add, current, width)
   for _, group in ipairs(groups) do
     local members = vim.tbl_filter(function(session)
       return vim.list_contains(group.states, session.state)
     end, store.sessions)
     if #members > 0 then
-      shown[#shown + 1] = rows.row("  " .. group.title, group.highlight)
+      add(rows.row("  " .. group.title, group.highlight))
       for _, session in ipairs(members) do
+        local item = { session = session, root = session.root, path = session.worktree }
         local selected = session == current and "AbSelected" or nil
-        local time = " " .. age(session) .. "  "
-        local title = blocks.shorten(session.title, width - 4 - #time)
-        local place = blocks.shorten(session.agent .. "  " .. M.place(session), width - 6)
-        shown[#shown + 1] = {
-          segments = { { "  " .. M.icon(session) .. " ", looks[session.state].highlight }, { title, "AbStrong" } },
-          line = selected,
-          right = { time, "AbDim" },
-        }
-        by_line[#shown] = session
-        shown[#shown + 1] = rows.row("    " .. place, "AbDim", selected)
-        by_line[#shown] = session
+        add(session_row(session, selected, "  ", "", width), item)
+        add(rows.row("    " .. blocks.shorten(session.agent .. "  " .. M.place(session), width - 6), "AbDim", selected), item)
       end
-      shown[#shown + 1] = rows.row("")
+      add(rows.row(""))
     end
+  end
+end
+
+-- Projects in the order of their first session. Worktrees without a session are listed too.
+local function projects()
+  local list, by_key = {}, {}
+  for _, session in ipairs(store.sessions) do
+    local key = session.root or session.worktree
+    local project = by_key[key]
+    if not project then
+      project = { name = session.project, root = session.root, worktrees = {}, by_path = {} }
+      for _, known in ipairs(worktree.known[key] or {}) do
+        local shown = { path = known.path, branch = known.branch, sessions = {} }
+        project.worktrees[#project.worktrees + 1] = shown
+        project.by_path[known.path] = shown
+      end
+      by_key[key] = project
+      list[#list + 1] = project
+    end
+    local place = project.by_path[session.worktree]
+    if not place then
+      place = { path = session.worktree, branch = session.branch, sessions = {} }
+      project.worktrees[#project.worktrees + 1] = place
+      project.by_path[session.worktree] = place
+    end
+    place.sessions[#place.sessions + 1] = session
+  end
+  return list
+end
+
+local function add_projects(add, current, width)
+  for _, project in ipairs(projects()) do
+    add(rows.row("  " .. blocks.shorten(project.name, width - 4), "AbStrong"))
+    for _, place in ipairs(project.worktrees) do
+      local item = { root = project.root, path = place.path }
+      local note = #place.sessions == 0 and "no session  " or ""
+      local branch = blocks.shorten(place.branch or vim.fs.basename(place.path), width - 5 - #note)
+      add(rows.row("    " .. branch, "AbHeading", nil, { note, "AbDim" }), item)
+      for _, session in ipairs(place.sessions) do
+        local selected = session == current and "AbSelected" or nil
+        add(session_row(session, selected, "    ", session.agent .. " ", width), { session = session, root = project.root, path = place.path })
+      end
+    end
+    add(rows.row(""))
+  end
+end
+
+-- Returns a map from line number to { session, root, path }, for the keys in the sidebar.
+-- session is nil on a worktree, and root is nil outside git.
+function M.draw(buf, current, width)
+  local shown, by_line = { rows.row("") }, {}
+  local function add(row, item)
+    shown[#shown + 1] = row
+    by_line[#shown] = item
+  end
+  if #store.sessions == 0 then
+    add(rows.row("  No sessions. Press n to start one.", "AbDim"))
+  elseif M.by_project then
+    add_projects(add, current, width)
+  else
+    add_states(add, current, width)
   end
   rows.set(buf, shown)
   return by_line

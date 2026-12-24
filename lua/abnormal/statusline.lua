@@ -7,7 +7,7 @@ local M = {}
 local modes = { i = "INSERT", v = "VISUAL", V = "VISUAL LINE", ["\22"] = "VISUAL BLOCK", c = "COMMAND", R = "REPLACE", t = "TERMINAL" }
 
 local hints = {
-  sessions = "<CR> open  n new session",
+  sessions = "<CR> open  n new  w worktree  s group  x close  D delete worktree",
   chat = "i write  1 2 3 answer  <CR> details  [[ ]] turns",
   prompt = "<CR> send  i write  1 2 3 answer  <C-c> stop",
   terminal = "i type  Space jt close",

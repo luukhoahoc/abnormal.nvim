@@ -33,4 +33,10 @@ function M.start(win, cwd)
   end)
 end
 
+function M.close(cwd)
+  if buffers[cwd] and vim.bo[buffers[cwd]].buftype == "terminal" then
+    vim.fn.jobstop(vim.b[buffers[cwd]].terminal_job_id)
+  end
+end
+
 return M

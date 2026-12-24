@@ -52,6 +52,11 @@ end
 
 local latest = 0
 
+function M.clear(buf)
+  latest = latest + 1
+  rows.set(buf, { rows.row("") })
+end
+
 function M.refresh(buf, session)
   latest = latest + 1
   local request = latest

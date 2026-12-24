@@ -15,6 +15,10 @@ M.defaults = {
       title_command = "/rename",
     },
   },
+  -- Where a new worktree goes. root is the folder of the main worktree.
+  worktree_path = function(root, branch)
+    return root .. "-" .. branch:gsub("/", "-")
+  end,
   -- The layout to start with.
   layout = "Cockpit",
   -- Your own layouts, { name = "Review", tree = { "row", { "changes" }, { "chat", size = 0.4 } } }.

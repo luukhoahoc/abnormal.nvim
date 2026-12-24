@@ -5,7 +5,8 @@ local store = require("abnormal.store")
 t.setup()
 local main, other = t.repository()
 local first, second = agents.start({ cwd = main }), agents.start({ cwd = other })
-t.equal({ first.project, first.branch, second.project, second.branch }, { "demo", "main", "demo", "other" })
+t.equal({ first.project, first.branch, first.root, first.worktree }, { "demo", "main", main, main })
+t.equal({ second.project, second.branch, second.root, second.worktree }, { "demo", "other", main, other })
 
 -- A prompt sent before the agent is ready waits for it.
 t.equal(first.state, "starting")

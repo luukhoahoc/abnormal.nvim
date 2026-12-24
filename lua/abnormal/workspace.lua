@@ -14,6 +14,7 @@ local syntax = require("abnormal.syntax")
 local terminal = require("abnormal.terminal")
 local theme = require("abnormal.theme")
 local windows = require("abnormal.windows")
+local worktree = require("abnormal.worktree")
 
 local api = vim.api
 local M = {}
@@ -25,7 +26,7 @@ local current, saved_options
 local chats = {}
 local panel_buffers = {}
 local code_buffer
-local session_at_line = {}
+local item_at_line = {}
 local draw_queued = false
 local shown_counts
 local spinner_timer
@@ -56,13 +57,34 @@ local function draw_bars()
   end
 end
 
+-- The cursor stays on its session when the list changes. Without focus it marks the open session.
+local function draw_sessions(win)
+  local cursor = api.nvim_win_get_cursor(win)
+  local item = item_at_line[cursor[1]]
+  local target = current
+  if win == api.nvim_get_current_win() and item then
+    target = item.session
+  end
+  item_at_line = sidebar.draw(panel_buffers.sessions, current, api.nvim_win_get_width(win))
+  local now = item_at_line[cursor[1]]
+  if not target or now and now.session == target then
+    return
+  end
+  for line = 1, api.nvim_buf_line_count(panel_buffers.sessions) do
+    if item_at_line[line] and item_at_line[line].session == target then
+      api.nvim_win_set_cursor(win, { line, cursor[2] })
+      return
+    end
+  end
+end
+
 local function draw()
   if not windows.is_visible() then
     return
   end
   local sessions_win = windows.find("sessions")
   if sessions_win then
-    session_at_line = sidebar.draw(panel_buffers.sessions, current, api.nvim_win_get_width(sessions_win))
+    draw_sessions(sessions_win)
   end
   for _, win in ipairs(windows.list("chat")) do
     local session = session_in(win)
@@ -117,7 +139,23 @@ end
 local function refresh_changes()
   if current and windows.find("changes") then
     changes.refresh(panel_buffers.changes, current)
+  elseif not current then
+    changes.clear(panel_buffers.changes)
   end
+end
+
+-- The agent or the user may have created worktrees or switched branches.
+local function refresh_worktrees(root)
+  worktree.refresh(root, function(known)
+    for _, session in ipairs(store.sessions) do
+      for _, place in ipairs(known) do
+        if session.worktree == place.path then
+          session.branch = place.branch
+        end
+      end
+    end
+    queue_draw()
+  end)
 end
 
 store.subscribe(function(session, index)
@@ -134,8 +172,12 @@ store.subscribe(function(session, index)
     M.show_prompt(prompt_win)
   end
   local tool_ended = block and block.kind == "tool" and block.status ~= "pending" and block.status ~= "in_progress"
-  if session == current and (tool_ended or not index and session.state == "done") then
+  local turn_ended = not index and session.state == "done"
+  if session == current and (tool_ended or turn_ended) then
     refresh_changes()
+  end
+  if turn_ended and session.root then
+    refresh_worktrees(session.root)
   end
   update_spinner()
   queue_draw()
@@ -154,16 +196,14 @@ end)
 -- Paths, file completion and shell commands in these windows then belong to the worktree of the session.
 local function use_session_folder(win, session)
   api.nvim_win_call(win, function()
-    vim.cmd.lcd(vim.fn.fnameescape(session.cwd))
+    vim.cmd.lcd(vim.fn.fnameescape(session and session.cwd or vim.fn.getcwd(-1, -1)))
   end)
 end
 
 function M.show_prompt(win)
   local buf = current and agents.prompt_buffer(current) or panel_buffers.no_prompt
   windows.show(win, buf, "prompt")
-  if current then
-    use_session_folder(win, current)
-  end
+  use_session_folder(win, current)
   if buf ~= panel_buffers.no_prompt then
     prompt.set_keys(buf, current, { send = M.send_prompt, stop = M.stop_agent, answer = M.answer })
     prompt.draw_hint(buf, current)
@@ -182,6 +222,7 @@ local function show_chat(win, session)
   vim.w[win].abnormal_session = session and session.id
   if not session then
     windows.show(win, panel_buffers.no_chat, "chat")
+    use_session_folder(win, nil)
     return
   end
   local shown = chats[session.id]
@@ -217,7 +258,7 @@ local function show_session_panels()
   if terminal_win then
     show_terminal(terminal_win)
   end
-  if code_win and current then
+  if code_win then
     use_session_folder(code_win, current)
   end
   refresh_changes()
@@ -633,6 +674,115 @@ function M.send_prompt()
   end
 end
 
+-- Closes the session here. The agent keeps its own history of the conversation.
+local function close_session(session)
+  local index = 1
+  while store.sessions[index] ~= session do
+    index = index + 1
+  end
+  local neighbour = store.sessions[index + 1] or store.sessions[index - 1]
+  store.remove_session(session)
+  for _, win in ipairs(windows.list("chat")) do
+    if session_in(win) == session then
+      show_chat(win, nil)
+    end
+  end
+  if session == current then
+    current = nil
+    if neighbour then
+      M.open_session(neighbour)
+    else
+      show_session_panels()
+    end
+  end
+  -- These buffers go last, because deleting a buffer also closes the windows that show it.
+  agents.close(session)
+  api.nvim_buf_delete(chats[session.id].buf, { force = true })
+  chats[session.id] = nil
+  update_spinner()
+  draw()
+end
+
+local function is_busy(session)
+  return session.state == "working" or session.state == "waiting"
+end
+
+local function confirm(question)
+  return vim.fn.confirm(question, "&Yes\n&No", 2) == 1
+end
+
+function M.close_session(session)
+  if not is_busy(session) or confirm(("%s is still working. Stop and close it?"):format(session.title)) then
+    close_session(session)
+  end
+end
+
+-- place: root and path, as in the lines of the sidebar.
+function M.new_worktree(place)
+  if not place.root then
+    vim.notify("This folder is not a git repository, so it cannot have worktrees")
+    return
+  end
+  vim.ui.input({ prompt = "Branch for the new worktree: " }, function(branch)
+    branch = vim.trim(branch or "")
+    if branch == "" then
+      return
+    end
+    worktree.add(place.root, place.path, branch, function(path, failure)
+      if not path then
+        vim.notify(failure, vim.log.levels.ERROR)
+        return
+      end
+      M.new_session({ cwd = path })
+    end)
+  end)
+end
+
+local function has_unsaved_files(folder)
+  for _, buf in ipairs(api.nvim_list_bufs()) do
+    if vim.bo[buf].modified and vim.startswith(api.nvim_buf_get_name(buf), folder .. "/") then
+      return true
+    end
+  end
+  return false
+end
+
+function M.delete_worktree(place)
+  if not place.root or place.path == place.root then
+    vim.notify("This is the main folder of the project, so it stays")
+    return
+  end
+  local inside = vim.tbl_filter(function(session)
+    return session.worktree == place.path
+  end, store.sessions)
+  if vim.iter(inside):any(is_busy) then
+    vim.notify("An agent is still working in this worktree. Stop it first")
+    return
+  elseif has_unsaved_files(place.path) then
+    vim.notify("This worktree has files with unsaved changes in Neovim")
+    return
+  elseif not confirm(("Delete %s?\nIts branch stays. Files that git ignores, such as .env, are deleted too."):format(place.path)) then
+    return
+  end
+  worktree.remove(place.root, place.path, function(failure)
+    if failure then
+      vim.notify("The worktree stays. " .. failure, vim.log.levels.WARN)
+      return
+    end
+    terminal.close(place.path)
+    for _, session in ipairs(inside) do
+      close_session(session)
+    end
+    refresh_worktrees(place.root)
+    vim.notify("Deleted " .. place.path)
+  end)
+end
+
+function M.toggle_grouping()
+  sidebar.by_project = not sidebar.by_project
+  draw()
+end
+
 local function write_prompt()
   if M.go_to("prompt") then
     vim.cmd("startinsert!")
@@ -682,17 +832,38 @@ function M.set_chat_keys(session)
 end
 
 local function set_panel_keys()
-  local buf = panel_buffers.sessions
-  vim.keymap.set("n", "<CR>", function()
-    local session = session_at_line[api.nvim_win_get_cursor(0)[1]]
-    if session then
-      M.open_session(session)
+  local function map(key, action, description)
+    vim.keymap.set("n", key, function()
+      action(item_at_line[api.nvim_win_get_cursor(0)[1]])
+    end, { buffer = panel_buffers.sessions, nowait = true, desc = description })
+  end
+  -- Lines without an item, such as headings, stand for the open session.
+  local function place_of(item)
+    return item or current and { root = current.root, path = current.worktree } or {}
+  end
+  map("<CR>", function(item)
+    if item and item.session then
+      M.open_session(item.session)
       M.go_to("chat")
+    elseif item then
+      M.new_session({ cwd = item.path })
     end
-  end, { buffer = buf, desc = "Open the session" })
-  vim.keymap.set("n", "n", function()
-    M.new_session({ cwd = current and current.cwd })
-  end, { buffer = buf, nowait = true, desc = "New session in this folder" })
+  end, "Open the session")
+  map("n", function(item)
+    M.new_session({ cwd = place_of(item).path })
+  end, "New session in this worktree")
+  map("w", function(item)
+    M.new_worktree(place_of(item))
+  end, "New worktree with a session")
+  map("s", M.toggle_grouping, "Group by state or by project")
+  map("x", function(item)
+    if item and item.session then
+      M.close_session(item.session)
+    end
+  end, "Close the session")
+  map("D", function(item)
+    M.delete_worktree(place_of(item))
+  end, "Delete the worktree")
 end
 
 local function set_workspace_keys()
@@ -730,6 +901,9 @@ function M.new_session(options)
   M.open()
   local session = agents.start(options)
   if session then
+    if session.root then
+      refresh_worktrees(session.root)
+    end
     M.open_session(session)
     write_prompt()
   end

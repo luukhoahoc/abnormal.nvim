@@ -242,15 +242,17 @@ function M.setup()
   return true
 end
 
+-- root is the folder of the main worktree, or the repository itself when it is bare. It is nil outside git.
 local function git_place(cwd)
-  local result = vim
-    .system({ "git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir", "--abbrev-ref", "HEAD" }, { text = true })
-    :wait()
-  local common, branch = (result.stdout or ""):match("^(.-)\n(.-)\n")
+  local command = { "git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel", "--abbrev-ref", "HEAD" }
+  local result = vim.system(command, { text = true }):wait()
+  local common, worktree, branch = (result.stdout or ""):match("^(.-)\n(.-)\n(.-)\n")
   if result.code ~= 0 or not common then
-    return vim.fs.basename(cwd), nil
+    return { project = vim.fs.basename(cwd), worktree = cwd }
   end
-  return vim.fs.basename(vim.fs.dirname(common)), branch
+  local parent = vim.fs.dirname(common)
+  local is_bare = vim.fs.basename(common) ~= ".git"
+  return { project = vim.fs.basename(parent), root = is_bare and common or parent, worktree = worktree, branch = branch }
 end
 
 -- Creates the agentic.nvim session. spec says whether it is new or loaded from the agent's history.
@@ -327,9 +329,8 @@ function M.start(options)
   if #cwd > 1 then
     cwd = cwd:gsub("/$", "")
   end
-  local project, branch = git_place(cwd)
-  local session = store.add_session({ agent = agent, permission = permission, cwd = cwd, project = project, branch = branch, queue = {} })
-
+  local fields = vim.tbl_extend("force", git_place(cwd), { agent = agent, permission = permission, cwd = cwd, queue = {} })
+  local session = store.add_session(fields)
   open_new(session)
   return session
 end
@@ -392,6 +393,14 @@ end
 function M.stop(session)
   if session.manager and (session.state == "working" or session.state == "waiting") then
     session.manager:stop_generation()
+  end
+end
+
+-- Stops the turn and deletes the prompt buffer. The agent keeps its own history of the conversation.
+function M.close(session)
+  if session.manager then
+    require("agentic.session_registry").destroy(session.manager.session_key)
+    session.manager = nil
   end
 end
 

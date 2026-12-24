@@ -15,6 +15,10 @@ function M.subscribe(listener)
 end
 
 local function changed(session, index)
+  -- The agent may still send something after its session was closed.
+  if session.closed then
+    return
+  end
   for _, listener in ipairs(listeners) do
     listener(session, index)
   end
@@ -37,6 +41,13 @@ function M.add_session(fields)
   M.sessions[#M.sessions + 1] = session
   changed(session)
   return session
+end
+
+function M.remove_session(session)
+  session.closed = true
+  M.sessions = vim.tbl_filter(function(other)
+    return other ~= session
+  end, M.sessions)
 end
 
 function M.set(session, fields)
