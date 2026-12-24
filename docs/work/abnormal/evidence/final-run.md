@@ -1,6 +1,6 @@
 # Final run
 
-Commit 0069966, Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1. The commits after it only change files under `docs/` unless `review.md` says otherwise.
+Commit c5596ae, Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1. Everything ran on this commit unless its section names another one.
 
 ## Automated tests
 
@@ -18,6 +18,10 @@ Commit 0069966, Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headle
 
 In the runs with a page, it was on screen before and after, and the 18 processes of the browser ended with Neovim.
 
+## Selectors of page notes
+
+`scripts/live_notes.lua` marks five elements of a real page with agent-browser and checks the selector of each: two sibling buttons, an element with an id, a button in a shadow root and a button in a frame. All five were right.
+
 ## Permissions
 
 `scripts/live_permissions.lua` ran four turns in one session: a write that was allowed, a write that was refused, a write with full access, and a write after asking was turned on again.
@@ -26,13 +30,13 @@ In the runs with a page, it was on screen before and after, and the 18 processes
 |---|---|---|---|
 | omp | 1, 1, 0, 1 | all but the refused one | yes |
 | Codex | 1, 1, 0, 1 | all but the refused one | yes |
-| Claude Code, through a third-party endpoint and a GPT-6 Luna model | 1, 1, 0, 1 | all but the refused one | yes |
+| Claude Code (commit 0069966), through a third-party endpoint and a GPT-6 Luna model | 1, 1, 0, 1 | all but the refused one | yes |
 
-agy was out of quota on this day. Its earlier run is in `acp-probe.md`.
+The code for permissions is the same in both commits. agy was out of quota. Its earlier run is in `acp-probe.md`.
 
 ## State in herdr
 
-Two omp sessions in one Neovim, in a separate herdr session. The state comes from `herdr pane get`.
+Commit 2e0bcd0, which has the same plugin code. Two omp sessions in one Neovim, in a separate herdr session. The state comes from `herdr pane get`.
 
 | Sessions | herdr shows |
 |---|---|
