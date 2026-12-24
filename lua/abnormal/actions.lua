@@ -158,7 +158,7 @@ function M.map_panel(buf, panel)
 end
 
 local double_press = 1000
-local answered_at = -double_press
+local last_answer = { key = 0, at = 0 }
 
 -- A number answers only while there is a question, and is a count otherwise.
 -- find_request() returns the block to answer.
@@ -169,9 +169,10 @@ function M.map_answers(buf, find_request)
       if not request then
         -- Neovim draws nothing while it waits for the rest of a count, so an answer pressed twice
         -- would hide what the agent does next.
-        return vim.uv.now() - answered_at < double_press and "" or tostring(key)
+        local twice = last_answer.key == key and vim.uv.now() - last_answer.at < double_press
+        return twice and "" or tostring(key)
       end
-      answered_at = vim.uv.now()
+      last_answer = { key = key, at = vim.uv.now() }
       vim.schedule(function()
         workspace.answer(request, key)
       end)
