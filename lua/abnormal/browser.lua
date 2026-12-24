@@ -482,15 +482,24 @@ end
 function M.close()
   closing = true
   -- A command that is still on its way would start the browser again after it was closed.
+  vim.wait(3000, function()
+    return next(running) == nil
+  end, 10)
   for _, process in pairs(running) do
-    process:wait(3000)
+    process:kill("sigkill")
   end
   if M.url ~= "" then
     -- A late screenshot would start the browser again.
     M.url = ""
     stop_refreshing()
     graphics.clear(buffer)
-    vim.system({ "agent-browser", "--session", session, "close" }, { env = { AGENT_BROWSER_SOCKET_DIR = socket_folder } }):wait(3000)
+    local closed = false
+    vim.system({ "agent-browser", "--session", session, "close" }, { env = { AGENT_BROWSER_SOCKET_DIR = socket_folder } }, function()
+      closed = true
+    end)
+    vim.wait(3000, function()
+      return closed
+    end, 10)
   end
 end
 
