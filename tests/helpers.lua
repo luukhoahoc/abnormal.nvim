@@ -30,10 +30,12 @@ function M.repository()
   return main, other
 end
 
+local agent_script = vim.fn.getcwd() .. "/tests/fake_agent.py"
+
 function M.setup(options)
   require("abnormal").setup(vim.tbl_deep_extend("force", {
     agent = "fake",
-    agents = { fake = { command = "python3", args = { vim.fn.getcwd() .. "/tests/fake_agent.py" } } },
+    agents = { fake = { command = "python3", args = { agent_script }, permissions = { agent = {}, ask = {}, full = {} } } },
   }, options or {}))
 end
 

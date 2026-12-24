@@ -2,6 +2,7 @@
 local agents = require("abnormal.agents")
 local blocks = require("abnormal.blocks")
 local palette = require("abnormal.palette")
+local permissions = require("abnormal.permissions")
 local prompt = require("abnormal.prompt")
 local sidebar = require("abnormal.sidebar")
 local store = require("abnormal.store")
@@ -167,7 +168,28 @@ function M.new_session(options)
 end
 
 function M.new_session_here()
-  M.new_session({ cwd = view.current and view.current.cwd })
+  local session = view.current or {}
+  M.new_session({ cwd = session.cwd, agent = session.agent })
+end
+
+function M.choose_agent()
+  local place = current_place()
+  vim.ui.select(agents.available(), { prompt = "Agent" }, function(agent)
+    if agent then
+      M.new_session({ cwd = place.path, agent = agent })
+    end
+  end)
+end
+
+function M.next_permission()
+  local session = view.current
+  if not session then
+    return
+  end
+  local permission = permissions.next(session.agent, session.permission)
+  if not agents.set_permission(session, permission) then
+    vim.notify("Stop the agent first. What it is doing now would go on with the old permissions")
+  end
 end
 
 function M.toggle()

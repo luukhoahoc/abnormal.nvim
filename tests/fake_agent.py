@@ -10,18 +10,25 @@ The first word of the prompt picks the behaviour:
   context              streams back everything the client sent along with the prompt
   fail                 answers with an error
   die                  streams a word and exits
+  switch <mode>        changes the mode without being asked
   /title               sends the session title, "Named <n>" on the nth request, and a line of chat
+
+--rule=own|ask|full decides whether edits are asked for. With --modes the session mode decides: careful asks.
+FAKE_AGENT_LOG names a file that lists which sessions were loaded and closed.
 """
 import json
 import os
 import sys
 import threading
 import time
+import uuid
 
 lock = threading.Lock()
 answers = {}
 sessions = {}
 titles = {}
+modes = {}
+flag = sys.argv[1] if len(sys.argv) > 1 else ""
 next_id = 1000
 
 
@@ -53,12 +60,29 @@ def ask(session, tool_call):
     return isinstance(outcome, dict) and outcome.get("optionId", "").startswith("allow")
 
 
+def log(action, session):
+    if os.environ.get("FAKE_AGENT_LOG"):
+        with open(os.environ["FAKE_AGENT_LOG"], "a") as file:
+            file.write(f"{flag} {action} {session}\n")
+
+
+def with_modes(result, session):
+    if flag == "--modes":
+        modes.setdefault(session, "auto")
+        result["modes"] = {"currentModeId": modes[session], "availableModes": [{"id": mode, "name": mode} for mode in ("auto", "careful", "free")]}
+    return result
+
+
+def must_ask(session):
+    return modes[session] == "careful" if session in modes else flag in ("", "--rule=ask")
+
+
 def edit(session, name):
-    call = f"{session}-edit"
+    call = f"{session}-edit-{uuid.uuid4()}"
     path = os.path.join(sessions[session], name)
     raw = {"input": f"@@:open {name}\n@@:find\none\n@@:after\nadded by {session}"}
     update(session, "tool_call", toolCallId=call, title="edit", kind="edit", status="pending", rawInput=raw)
-    if not ask(session, {"toolCallId": call, "status": "pending", "rawInput": raw}):
+    if must_ask(session) and not ask(session, {"toolCallId": call, "status": "pending", "rawInput": raw}):
         update(session, "tool_call_update", toolCallId=call, status="failed",
                content=[{"type": "content", "content": {"type": "text", "text": "The user refused"}}])
         return
@@ -100,6 +124,9 @@ def prompt(request, session, message_parts):
     elif word == "die":
         say(session, "last words")
         os._exit(1)
+    elif word == "switch":
+        modes[session] = rest
+        update(session, "current_mode_update", currentModeId=rest)
     elif word == "/title":
         titles[session] = titles.get(session, 0) + 1
         update(session, "session_info_update", title=f"Named {titles[session]}")
@@ -114,17 +141,27 @@ for line in sys.stdin:
     message = json.loads(line)
     method, params, request = message.get("method"), message.get("params", {}), message.get("id")
     if method == "initialize":
-        send({"id": request, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": True}, "authMethods": []}})
+        send({"id": request, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"close": {}}}, "authMethods": []}})
     elif method == "session/new":
         session = f"fake-{len(sessions) + 1}"
         sessions[session] = params["cwd"]
-        send({"id": request, "result": {"sessionId": session}})
+        send({"id": request, "result": with_modes({"sessionId": session}, session)})
     elif method == "session/load":
         session = params["sessionId"]
         sessions[session] = params["cwd"]
         update(session, "user_message_chunk", content={"type": "text", "text": "an old message"})
         say(session, "an old answer")
+        log("load", session)
+        send({"id": request, "result": with_modes({}, session)})
+    elif method == "session/close":
+        log("close", params["sessionId"])
         send({"id": request, "result": {}})
+    elif method == "session/set_mode":
+        if params["modeId"] == "refused":
+            send({"id": request, "error": {"code": -32602, "message": "No such mode"}})
+        else:
+            modes[params["sessionId"]] = params["modeId"]
+            send({"id": request, "result": {}})
     elif method == "session/prompt":
         threading.Thread(target=prompt, args=(request, params["sessionId"], params["prompt"]), daemon=True).start()
     elif request in answers and "result" in message:

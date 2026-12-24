@@ -1,0 +1,7 @@
+# Passed to omp with --config when a session should never ask.
+tools:
+  approvalMode: yolo
+  approval:
+    bash: allow
+    eval: allow
+    browser: allow

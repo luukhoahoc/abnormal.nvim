@@ -1,5 +1,6 @@
 -- The text above each panel.
 local blocks = require("abnormal.blocks")
+local permissions = require("abnormal.permissions")
 local sidebar = require("abnormal.sidebar")
 
 local M = {}
@@ -15,25 +16,38 @@ local function thousands(count)
   return count >= 1000 and math.floor(count / 1000 + 0.5) .. "k" or tostring(count)
 end
 
+-- right is text, or a list of { text, highlight }.
 local function titled(left, title, right, width)
-  local room = width - vim.fn.strdisplaywidth(left .. right) - 5
-  return (" %s%s%%=%s "):format(left, escape(blocks.shorten(title, room)), escape(right))
+  local parts = type(right) == "table" and right or { { right } }
+  local plain, styled = "", ""
+  for _, part in ipairs(parts) do
+    plain = plain .. part[1]
+    styled = styled .. (part[2] and "%#" .. part[2] .. "#" .. escape(part[1]) .. "%*" or escape(part[1]))
+  end
+  local room = width - vim.fn.strdisplaywidth(left .. plain) - 5
+  return (" %s%s%%=%s "):format(left, escape(blocks.shorten(title, room)), styled)
 end
 
-local function prompt(session, width)
-  local rule = session.permission == "ask" and "asks first" or "own rules"
-  local usage = ""
-  if session.usage and session.usage.size then
-    usage = "  " .. thousands(session.usage.used or 0) .. " / " .. thousands(session.usage.size)
+local function permission(session)
+  local label = permissions.labels[session.permission]
+  if session.permission == "full" then
+    return { " " .. label .. " ", "AbFull" }
   end
-  return titled("To ", session.title, session.agent .. "  " .. rule .. usage, width)
+  return { " " .. label .. " " }
 end
 
 local texts = {
   chat = function(session, width)
-    return titled(sidebar.icon(session) .. " ", session.title, session.agent .. "  " .. sidebar.place(session), width)
+    local right = { { session.agent .. " " }, permission(session), { " " .. sidebar.place(session) } }
+    return titled(sidebar.icon(session) .. " ", session.title, right, width)
   end,
-  prompt = prompt,
+  prompt = function(session, width)
+    local usage = ""
+    if session.usage and session.usage.size then
+      usage = " " .. thousands(session.usage.used or 0) .. " / " .. thousands(session.usage.size)
+    end
+    return titled("To ", session.title, { { session.agent .. " " }, permission(session), { usage } }, width)
+  end,
   changes = function(session, width)
     return titled("", "Changes", session.branch or "", width)
   end,

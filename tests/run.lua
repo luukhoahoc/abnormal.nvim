@@ -32,7 +32,7 @@ local failed = false
 for _, spec in ipairs(specs) do
   -- Without -l, because only a normal headless Neovim resizes its screen.
   local command = { vim.v.progpath, "--headless", "-u", "NONE", "-i", "NONE", "-c", "luafile tests/run.lua" }
-  local result = vim.system(command, { text = true, env = { ABNORMAL_SPEC = spec, XDG_DATA_HOME = vim.fn.tempname(), HERDR_PANE_ID = "" } }):wait(60000)
+  local result = vim.system(command, { text = true, env = { ABNORMAL_SPEC = spec, XDG_DATA_HOME = vim.fn.tempname(), XDG_STATE_HOME = vim.fn.tempname(), HERDR_PANE_ID = "" } }):wait(60000)
   local passed = result.code == 0 and result.signal == 0
   local output = vim.trim(result.stdout .. result.stderr)
   print((passed and "ok " or "FAILED ") .. spec .. (output ~= "" and "\n" .. output or ""))

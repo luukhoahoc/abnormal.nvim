@@ -34,6 +34,8 @@ M.global = {
   { id = "next", key = "n", text = "Next session that needs you", run = call(workspace, "next_session"), anywhere = true },
   { id = "leave", key = "o", text = "Open or leave the workspace", run = call(workspace, "toggle"), anywhere = true },
   { id = "session", key = "a", text = "New session in this worktree", run = call(workspace, "new_session_here") },
+  { id = "agent", key = "A", text = "New session with another agent", run = call(workspace, "choose_agent") },
+  { id = "permissions", key = "m", text = "Permissions: own rules, asks first, full access", run = call(workspace, "next_permission") },
   { id = "worktree", key = "g", text = "New worktree with a session", run = call(workspace, "new_worktree") },
   { id = "stop", key = "x", text = "Stop the agent", run = call(workspace, "stop_agent") },
   { id = "sessions", key = "s", text = "Sessions panel", run = call(view, "toggle_panel", "sessions") },

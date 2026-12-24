@@ -5,6 +5,7 @@
 -- which is why lazy.lua pins the version.
 local config = require("abnormal.config")
 local edits = require("abnormal.edits")
+local permissions = require("abnormal.permissions")
 local store = require("abnormal.store")
 
 local M = {}
@@ -13,9 +14,11 @@ local required = {
   ["agentic"] = { "setup" },
   ["agentic.session_registry"] = { "create", "destroy" },
   ["agentic.session_manager"] = { "_build_handlers", "_handle_input_submit", "on_session_ready", "stop_generation" },
+  ["agentic.acp.agent_instance"] = { "get_instance" },
   ["agentic.ui.permission_manager"] = { "resolve" },
+  ["agentic.utils.logger"] = { "notify" },
   ["agentic.ui.window_decoration"] = { "render_header" },
-  ["agentic.acp.acp_client"] = { "_set_state", "is_connected", "load_session", "reconnect", "send_prompt", "stop_generation" },
+  ["agentic.acp.acp_client"] = { "_send_request", "_set_state", "is_connected", "load_session", "reconnect", "send_prompt", "set_config_option", "set_mode", "stop_generation" },
 }
 
 local max_title_requests = 3
@@ -69,6 +72,16 @@ local function one_line(text)
   return vim.trim((text:gsub("%s+", " ")))
 end
 
+-- Newer agents describe the mode as one of several options.
+local function mode_option(options)
+  for _, option in ipairs(options or {}) do
+    if option.category == "mode" or option.id == "mode" then
+      return option
+    end
+  end
+  return {}
+end
+
 local text_kinds = { agent_message_chunk = "text", agent_thought_chunk = "thought" }
 
 local function on_update(session, update, replaying)
@@ -82,6 +95,10 @@ local function on_update(session, update, replaying)
     store.set(session, { usage = { used = update.used, size = update.size } })
   elseif update.sessionUpdate == "session_info_update" and type(update.title) == "string" and update.title ~= "" then
     store.set(session, { title = one_line(update.title), named = true })
+  elseif update.sessionUpdate == "current_mode_update" then
+    session.mode = update.currentModeId
+  elseif update.sessionUpdate == "config_option_update" then
+    session.mode = mode_option(update.configOptions).currentValue or session.mode
   end
 end
 
@@ -165,8 +182,10 @@ local function on_agent_lost(client)
   end
 end
 
+-- One process serves every session with the same arguments.
 local function provider_name(agent, permission)
-  return "abnormal-" .. agent .. "-" .. permission
+  local rule = permissions.rule(agent, permission)
+  return "abnormal-" .. agent .. (rule and rule.args and "-" .. permission or "")
 end
 
 -- The integrations that herdr installs in agents would report over the state of the whole workspace.
@@ -177,12 +196,24 @@ end
 local function providers()
   local result = {}
   for name, agent in pairs(config.options.agents) do
-    for _, permission in ipairs({ "agent", "ask" }) do
-      local args = permission == "ask" and agent.ask_args or agent.args
-      result[provider_name(name, permission)] = { name = name, command = agent.command, args = args, env = agent_environment(agent) }
+    for permission, rule in pairs(agent.permissions) do
+      result[provider_name(name, permission)] = {
+        name = name,
+        command = agent.command,
+        args = rule.args or agent.args,
+        env = agent_environment(agent),
+      }
     end
   end
   return result
+end
+
+-- Arguments that need some preparation are made when the agent is about to start.
+local function prepare_provider(name)
+  local provider = require("agentic.config").acp_providers[name]
+  if type(provider.args) == "function" then
+    provider.args = provider.args()
+  end
 end
 
 local ready = false
@@ -227,6 +258,16 @@ function M.setup()
   -- The workspace draws its own bars. Two writers on one bar would take turns and flicker.
   require("agentic.ui.window_decoration").render_header = function() end
 
+  -- Agents add their own notifications to ACP, and the bars already show the mode.
+  local logger = require("agentic.utils.logger")
+  local notify = logger.notify
+  function logger.notify(message, level, opts)
+    local title = opts and opts.title or ""
+    if not vim.startswith(message, "Unknown notification method") and not title:find("changed$") then
+      notify(message, level, opts)
+    end
+  end
+
   local client = require("agentic.acp.acp_client")
   local set_state = client._set_state
   function client:_set_state(state)
@@ -263,10 +304,71 @@ local function git_place(cwd)
   return { project = vim.fs.basename(parent), root = is_bare and common or parent, worktree = worktree, branch = branch }
 end
 
+-- Text that could not be sent goes back to the prompt.
+local function return_text(session, texts)
+  local buf = M.prompt_buffer(session)
+  if not buf or #texts == 0 then
+    return
+  end
+  local lines = vim.split(table.concat(texts, "\n"), "\n", { plain = true })
+  local draft = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  if table.concat(draft) ~= "" then
+    vim.list_extend(lines, draft)
+  end
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+end
+
+local function send_queue(session)
+  local queue = session.queue
+  session.queue = {}
+  return_text(session, vim.tbl_filter(function(text)
+    return not M.send(session, text)
+  end, queue))
+end
+
+-- nil when the session is already in the right mode.
+local function needed_mode(session)
+  local rule = permissions.rule(session.agent, session.permission)
+  local mode = rule.mode or session.own_mode
+  return mode ~= session.mode and mode or nil
+end
+
+-- Nothing is sent before the agent confirms the mode, so a session that should ask never runs without asking.
+local function set_mode(session, mode)
+  store.set(session, { state = "starting" })
+  local manager = session.manager
+  local done = vim.schedule_wrap(function(_, problem)
+    if session.manager ~= manager then
+      return
+    elseif problem then
+      local label = permissions.labels[session.permission]
+      store.finish_turn(session, ("%s did not switch to \"%s\", so nothing was sent. %s"):format(session.agent, label, problem.message or ""))
+      return_text(session, session.queue)
+      session.queue = {}
+      return
+    end
+    session.mode = mode
+    store.set(session, { state = "idle" })
+    send_queue(session)
+  end)
+  local option = manager.config_options.mode
+  if option then
+    manager.agent:set_config_option({ sessionId = session.acp_id, configId = option.id, value = mode }, done)
+  else
+    manager.agent:set_mode(session.acp_id, mode, done)
+  end
+end
+
 -- Creates the agentic.nvim session. spec says whether it is new or loaded from the agent's history.
 local function open(session, spec, on_failure)
+  session.provider = provider_name(session.agent, session.permission)
+  prepare_provider(session.provider)
+  local client = require("agentic.acp.agent_instance").get_instance(session.provider)
+  if client and not client:is_connected() then
+    client:reconnect()
+  end
   creating = session
-  local ok, manager = pcall(require("agentic.session_registry").create, provider_name(session.agent, session.permission), spec)
+  local ok, manager = pcall(require("agentic.session_registry").create, session.provider, spec)
   creating = nil
   if not ok or not manager then
     store.finish_turn(session, ("Could not start %s. Check that it is installed and runs in a terminal."):format(session.agent))
@@ -277,11 +379,15 @@ local function open(session, spec, on_failure)
   manager:on_session_ready(function()
     session.acp_id = manager.session_id
     session.reopening = false
-    store.set(session, { state = "idle" })
-    local queue = session.queue
-    session.queue = {}
-    for _, text in ipairs(queue) do
-      M.send(session, text)
+    session.mode = manager.config_options:get_mode_id()
+    -- The mode of the agent's own config, to go back to.
+    session.own_mode = session.own_mode or session.mode
+    local mode = needed_mode(session)
+    if mode then
+      set_mode(session, mode)
+    else
+      store.set(session, { state = "idle" })
+      send_queue(session)
     end
   end, function()
     session.manager = nil
@@ -301,22 +407,24 @@ local function open_new(session)
   end)
 end
 
--- Starts a stopped agent again and loads the same conversation.
+-- Opens the same conversation again, in a process that was restarted or has another permission.
 local function reopen(session)
   local old = session.manager
   local draft = vim.api.nvim_buf_get_lines(M.prompt_buffer(session), 0, -1, false)
-  if not old.agent:is_connected() then
-    old.agent:reconnect()
-  end
   session.lost = false
-  session.reopening = true
+  session.asking_title = false
   session.state = "starting"
-  open(session, { kind = "load", session_id = session.acp_id, title = session.title }, function()
-    session.reopening = false
-    store.add_text(session, "error", session.agent .. " could not reopen this conversation, so it starts without the messages above.")
-    session.state = "starting"
+  if #session.blocks == 0 then
     open_new(session)
-  end)
+  else
+    session.reopening = true
+    open(session, { kind = "load", session_id = session.acp_id, title = session.title }, function()
+      session.reopening = false
+      store.add_text(session, "error", session.agent .. " could not reopen this conversation, so it starts without the messages above.")
+      session.state = "starting"
+      open_new(session)
+    end)
+  end
   if session.manager then
     vim.api.nvim_buf_set_lines(M.prompt_buffer(session), 0, -1, false, draft)
   end
@@ -326,13 +434,42 @@ local function reopen(session)
   require("agentic.session_registry").destroy(old.session_key)
 end
 
+-- An agent keeps an open session in memory, and would not notice that another process continued it.
+local function close_at_agent(session, callback)
+  local client = session.manager.agent
+  local capabilities = client.agent_capabilities and client.agent_capabilities.sessionCapabilities
+  if session.acp_id and not session.lost and capabilities and capabilities.close then
+    client:_send_request("session/close", { sessionId = session.acp_id }, callback)
+  else
+    callback()
+  end
+end
+
+local function move_to_other_process(session)
+  store.set(session, { state = "starting" })
+  close_at_agent(session, vim.schedule_wrap(function()
+    -- The user may have closed the session in the meantime.
+    if session.manager then
+      reopen(session)
+    end
+  end))
+end
+
 -- options: cwd, agent, permission.
 function M.start(options)
   if not M.setup() then
     return nil
   end
   local agent = options.agent or config.options.agent
-  local permission = options.permission or config.options.permission
+  if not config.options.agents[agent] then
+    vim.notify("abnormal.nvim: there is no agent named " .. agent, vim.log.levels.ERROR)
+    return nil
+  end
+  local permission = options.permission or permissions.default(agent)
+  if not permissions.rule(agent, permission) then
+    vim.notify(("abnormal.nvim: %s has no setting for the permission %s"):format(agent, permission), vim.log.levels.ERROR)
+    return nil
+  end
   local cwd = vim.fs.normalize(vim.fn.fnamemodify(options.cwd or vim.fn.getcwd(), ":p"))
   if #cwd > 1 then
     cwd = cwd:gsub("/$", "")
@@ -354,18 +491,23 @@ function M.send(session, text)
   if not session.manager then
     return false
   end
-  if session.lost then
-    reopen(session)
-    if not session.manager then
-      return false
-    end
-  end
   if not session.named and #session.blocks == 0 then
     session.title = title_from(text)
   end
   if session.state == "starting" then
     session.queue[#session.queue + 1] = text
     store.set(session, {})
+    return true
+  end
+  local other_process = session.provider ~= provider_name(session.agent, session.permission)
+  local mode = needed_mode(session)
+  if session.lost or other_process or mode then
+    session.queue[#session.queue + 1] = text
+    if session.lost or other_process then
+      move_to_other_process(session)
+    else
+      set_mode(session, mode)
+    end
     return true
   end
   if session.asking_title then
@@ -404,9 +546,29 @@ function M.stop(session)
   end
 end
 
+-- The agent switches when the next message is sent, so going through the settings starts nothing.
+-- Returns false while a turn is running, because that turn would go on with the old one.
+function M.set_permission(session, permission)
+  if session.state == "working" or session.state == "waiting" then
+    return false
+  end
+  store.set(session, { permission = permission })
+  return true
+end
+
+-- Agents whose command is installed.
+function M.available()
+  local names = vim.tbl_filter(function(name)
+    return vim.fn.executable(config.options.agents[name].command) == 1
+  end, vim.tbl_keys(config.options.agents))
+  table.sort(names)
+  return names
+end
+
 -- Stops the turn and deletes the prompt buffer. The agent keeps its own history of the conversation.
 function M.close(session)
   if session.manager then
+    close_at_agent(session, function() end)
     require("agentic.session_registry").destroy(session.manager.session_key)
     session.manager = nil
   end

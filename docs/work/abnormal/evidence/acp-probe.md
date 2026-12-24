@@ -65,4 +65,31 @@ One edit run and one shell run per agent. No agent sent a permission request, an
 | agy | `agy acp --dangerously-skip-permissions`, over a config set to `strict` |
 | omp | `--config` overlay with `approvalMode: yolo` and `bash`, `eval`, `browser` set to `allow` |
 
-Switching modes in the middle of a session was not tested.
+## Switching in the middle of a session
+
+`scripts/acp_mode_probe.py` changed the mode of one session three times or more. Claude Code (`default`, `bypassPermissions`, `default`, `auto`) and Codex (`read-only`, `agent-full-access`, `read-only`, `agent-full-access`) followed every change. In the asking modes they sent a permission request and wrote nothing.
+
+omp and agy take the setting when the process starts, so the session moves to another process. `scripts/acp_switch_probe.py` told process A one word, loaded the session in process B, told B a second word, and loaded the session in A again.
+
+| Agent | Before B loads the session | What A knows at the end |
+|---|---|---|
+| omp | nothing | the first word |
+| omp | A sends `session/close` | both words |
+| agy | nothing | the first word |
+| agy | A sends `session/close` | the first word |
+| agy with `--process-per-session` | A sends `session/close` | both words |
+
+For agy, A ran with a `--gemini-dir` that held a strict `settings.json` and links to everything else, so both processes shared one history. This replaces the note above about separate sessions.
+
+## Through the plugin
+
+`scripts/live_permissions.lua` ran four turns in one session: write a file (allowed), write a file (refused), write a file with full access, and write the word from the first turn after asking was turned on again.
+
+| Agent | Asked | Files | Remembered the word |
+|---|---|---|---|
+| omp | 1, 1, 0, 1 | all but the refused one | yes |
+| Codex | 1, 1, 0, 1 | all but the refused one | yes |
+| Claude Code, through a third-party endpoint and a GPT-6 Luna model | 1, 1, 0, 1 | all but the refused one | yes |
+| agy | 2, 1, 0, 2 | all but the refused one | yes |
+
+agy also asks before it reads a file, which explains the higher numbers.

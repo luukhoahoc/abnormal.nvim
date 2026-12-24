@@ -110,7 +110,7 @@ end, "it ends")
 t.equal(sent, { "\27Ptmux;\27\27]9;say hello is done\27\27\\\27\\" })
 
 -- The agent itself must not report to herdr, and Neovim gives the pane back when it exits.
-t.equal(require("agentic.config").acp_providers["abnormal-fake-agent"].env.HERDR_PANE_ID, "")
+t.equal(require("agentic.config").acp_providers["abnormal-fake"].env.HERDR_PANE_ID, "")
 api.nvim_exec_autocmds("VimLeavePre", {})
 t.wait(function()
   return table.concat(vim.fn.readfile(log), "\n"):find("pane release%-agent %-%-source abnormal.nvim %-%-agent abnormal")

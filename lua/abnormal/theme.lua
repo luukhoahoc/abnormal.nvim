@@ -61,6 +61,7 @@ function M.apply()
     AbDelete = { bg = blend(bg, red, 0.17) },
     AbSelected = { bg = blend(side, blue, 0.32) },
     AbKey = { bg = yellow, fg = on_accent, bold = true },
+    AbFull = { bg = red, fg = on_accent, bold = true },
     AbBar = { bg = blue, fg = on_accent, bold = true },
     AbBarNC = { bg = blend(bg, fg, 0.1), fg = blend(bg, fg, 0.65) },
     AbStatus = { bg = side, fg = blend(bg, fg, 0.65) },

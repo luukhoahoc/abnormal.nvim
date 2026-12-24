@@ -4,7 +4,7 @@
 
 A desktop-style home for coding agents inside Neovim. Run several sessions, answer them, review their changes, and leave notes on the web page you are building, all without touching the mouse. Layouts are yours to rearrange, and agents keep working when the terminal closes. It combines existing plugins and adds the shell that ties them together.
 
-**Status: early proof.** It works with one agent, [omp](https://github.com/can1357/oh-my-pi): parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, and a panel with the changes. The rest of this page describes where it is going.
+**Status: early proof.** It works with [omp](https://github.com/can1357/oh-my-pi), Claude Code, Codex and agy: parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, and a panel with the changes. The rest of this page describes where it is going.
 
 ![A real session with omp waiting for approval](docs/work/abnormal/evidence/proof-ask.png)
 
@@ -30,6 +30,30 @@ nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
 `Space` stands for your leader key. A key you have already mapped stays yours, and the action is still there as a command, for example `:Abnormal zoom`. In the sessions panel, `s` groups by project, `x` closes a session and `D` deletes its worktree. Git refuses that while the worktree has uncommitted changes.
 
 A session that is out of sight sends a message when it ends or needs you. Without focus, terminals that support it show a desktop notification. In herdr, its sidebar shows the state of the workspace.
+
+## Agents and permissions
+
+`Space jA` starts a session with another agent. omp and agy must be installed. Claude Code and Codex start through `npx`, which downloads their ACP adapters the first time, and use the login or the environment variables you already have.
+
+`Space jm` goes through three settings. The bars always show the current one, and it applies from your next message.
+
+| Setting | What the agent does |
+|---|---|
+| own rules | What its own config says. This is the default, and may already mean full access |
+| asks first | Waits for you before it writes a file or runs a command |
+| `FULL ACCESS` | Never asks |
+
+If an agent does not confirm the change, your message is not sent. None of this edits the config of an agent. The conversation continues in the same session. For agy, asking first uses a second settings folder under `stdpath("state")`, with links to the real login and history.
+
+```lua
+require("abnormal").setup({
+  agent = "codex",
+  permission = "ask",
+  agents = { omp = { permission = "full" } }, -- one agent can differ
+})
+```
+
+Another ACP agent needs a command and how it switches. See `lua/abnormal/config.lua`.
 
 ## Layouts
 
