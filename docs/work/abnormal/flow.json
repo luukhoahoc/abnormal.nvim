@@ -1,0 +1,22 @@
+{
+  "slug": "abnormal",
+  "level": "full",
+  "run_id": "2160b5bf",
+  "approvals": {
+    "direction": {
+      "quote": "Oki rồi nhé viết plan đi",
+      "at": "2026-12-24T13:46:17+07:00",
+      "sha256": "83dfccac95931cdc407798be53d85ccd63a321f4cd771f174218c15f174150eb"
+    },
+    "plan": {
+      "quote": "Duyệt nhé",
+      "at": "2026-12-24T14:17:27+07:00",
+      "sha256": "5a15c352547e514a10df79d76563331cf606460b995ba4952dd121308863b9d2"
+    },
+    "proof": {
+      "quote": "Oki duyệt nhé, còn làm tiếp phần nào trong plan không",
+      "at": "2026-12-24T15:31:02+07:00",
+      "sha256": "52188e2ef3bcfae6b5e42bcd02585f102108d30cefd6a13474b8334ad0bc536f"
+    }
+  }
+}

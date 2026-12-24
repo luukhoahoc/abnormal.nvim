@@ -1,0 +1,41 @@
+# Browser panel trials
+
+The browser panel of the wireframe (`wireframe-browser.lua`) on Linux with Neovim 0.12.6, Ghostty 1.4.0 on a headless display, agent-browser 0.45.1, tmux 3.8 and herdr 0.9.5. Keys were sent to Neovim over its socket and the screen was captured from the display.
+
+![Letters for picking an element](wireframe-web-hints.png)
+
+## Results
+
+| Check | Result |
+|---|---|
+| Real page shown beside the chat | Works |
+| `a` then a letter puts a numbered note on an element and a line in the prompt | Works |
+| `Ctrl-v` then `a` puts a note on an area | Works |
+| `f` types into a field and clicks a button | Works, checked by reading the page |
+| `J`, `K`, `r`, `x`, `o`, `H`, `L` | Work, checked by reading the page |
+| `y`, then running the copied command in a shell without `XDG_RUNTIME_DIR` | Reads the same page |
+| Another process opens a different page | The panel shows the new page and its name, and the note count goes back to zero |
+| `Space jb` in the Cockpit layout | The browser takes the place of the Changes panel, and `Space jd` switches back |
+| Command palette over the page, switching to another layout | No image left behind |
+| Another process clicks the button while Neovim waits for a key | The error message appeared in the panel |
+| tmux with `allow-passthrough on` | Works |
+| tmux detached, terminal closed, attached again | Works with `focus-events on`. Without it the panel stayed empty |
+| Neovim server, terminal closed, attached again with `--remote-ui` | Works, notes kept |
+| herdr with `kitty_graphics = true`, terminal closed, attached again | Works, notes kept |
+| tmux without passthrough | The panel says the terminal cannot show images, the rest works |
+| Quit Neovim | The hidden browser stopped in four runs out of four |
+
+## Found on the way
+
+- Deleting an image too early leaves a black panel while Neovim waits for a key. The new image must be on screen first, and ids must not be reused right away.
+- agent-browser looks for its session in `XDG_RUNTIME_DIR`. Some agents run shells without that variable and silently get a second browser. Setting `AGENT_BROWSER_SOCKET_DIR` on both sides fixes it.
+- A Neovim server has no terminal, so the cell size has to come from the terminal of the attached client.
+- Stop refreshing before closing the browser. A late screenshot starts it again.
+
+## Speed
+
+A PNG screenshot took 40 to 53 ms. The agent-browser stream reached about 60 frames per second but only as JPEG, which the kitty graphics protocol does not accept. The wireframe takes a screenshot every 500 ms. The plugin can use the stream as a signal that the page changed.
+
+## Not tried
+
+kitty and other terminals, SSH, macOS, pages with constant animation, a real agent driving the page, sending the screenshot to an agent. All three agents tested over ACP say they accept images.

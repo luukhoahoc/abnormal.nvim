@@ -1,0 +1,7 @@
+# Passed to omp with --config when a session should ask before every step.
+tools:
+  approvalMode: always-ask
+  approval:
+    bash: prompt
+    eval: prompt
+    browser: prompt
