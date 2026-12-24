@@ -24,17 +24,18 @@ function M.read()
   return {}
 end
 
--- Runs action while no other Neovim runs one. A lock file older than a few seconds was left by one that crashed.
+-- Runs action while no other Neovim runs one. Saving takes milliseconds, so an older lock file was left by a crash.
+-- Waits longer than that, and only goes on without the lock when the file cannot be created or removed.
 local function with_lock(action)
   local lock = M.path() .. ".lock"
   local file, _, reason
-  for _ = 1, 400 do
+  for _ = 1, 600 do
     file, _, reason = vim.uv.fs_open(lock, "wx", tonumber("600", 8))
     if file or reason ~= "EEXIST" then
       break
     end
     local stat = vim.uv.fs_stat(lock)
-    if stat and os.time() - stat.mtime.sec > 5 then
+    if stat and os.time() - stat.mtime.sec > 1 then
       vim.uv.fs_unlink(lock)
     else
       vim.uv.sleep(5)

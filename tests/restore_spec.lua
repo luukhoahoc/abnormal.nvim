@@ -167,6 +167,12 @@ end, saved()), { "say four", "say three" }, "only the entry with the changed id 
 local state = require("abnormal.state")
 vim.fn.writefile({}, state.path() .. ".lock")
 assert(vim.uv.fs_utime(state.path() .. ".lock", 1, 1))
+state.update(function() end)
+vim.fn.writefile({}, state.path() .. ".lock")
+state.update(function()
+  assert(vim.uv.fs_stat(state.path() .. ".lock").mtime.sec >= os.time() - 1, "a lock of a moment ago is waited for")
+end)
+t.equal(vim.uv.fs_stat(state.path() .. ".lock"), nil)
 local script = [[lua
   vim.opt.runtimepath:prepend(vim.env.ROOT)
   for index = 1, 50 do

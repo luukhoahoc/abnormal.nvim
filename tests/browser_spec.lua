@@ -297,6 +297,22 @@ press_in_browser("r")
 wait_for_page("history", { "about:blank", "http://localhost:3000" })
 t.equal(#panel_lines(), api.nvim_win_get_height(window("browser")) - 1)
 
+-- agent-browser can disappear, for example during an update.
+settle()
+vim.uv.fs_rename(folder .. "/bin/agent-browser", folder .. "/away")
+vim.v.errmsg = ""
+t.wait(function()
+  return messages[#messages]:find("not installed any more", 1, true)
+end, "the user is told")
+press_in_browser("J")
+t.equal(vim.v.errmsg, "")
+vim.uv.fs_rename(folder .. "/away", folder .. "/bin/agent-browser")
+count = #images
+press_in_browser("r")
+t.wait(function()
+  return #images > count
+end, "the page is back")
+
 -- Neovim may end while a page is still opening.
 vim.fn.writefile({}, folder .. "/slow")
 settle()

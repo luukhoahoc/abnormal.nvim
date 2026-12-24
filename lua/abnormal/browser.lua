@@ -47,6 +47,10 @@ local function run(arguments, done, failed)
   if closing then
     return
   end
+  if vim.fn.executable("agent-browser") == 0 then
+    (failed or report)("agent-browser is not installed any more")
+    return
+  end
   local process
   local command = vim.list_extend({ "agent-browser", "--session", session, "--json" }, arguments)
   process = vim.system(command, { text = true, env = { AGENT_BROWSER_SOCKET_DIR = socket_folder } }, vim.schedule_wrap(function(result)
@@ -488,7 +492,7 @@ function M.close()
   for _, process in pairs(running) do
     process:kill("sigkill")
   end
-  if M.url ~= "" then
+  if M.url ~= "" and vim.fn.executable("agent-browser") == 1 then
     -- A late screenshot would start the browser again.
     M.url = ""
     stop_refreshing()
