@@ -33,7 +33,7 @@ local panel_buffers = {}
 local code_buffer
 local item_at_line = {}
 local draw_queued = false
-local shown_counts
+local shown_status
 local spinner_timer
 
 -- wanted is the tree to rebuild from when the screen changes. It also holds panels that do not fit right now.
@@ -98,9 +98,9 @@ function M.draw()
     end
   end
   draw_bars()
-  local counts = store.count("waiting") .. "/" .. store.count("working")
-  if counts ~= shown_counts then
-    shown_counts = counts
+  local status = table.concat({ store.count("waiting"), store.count("working"), M.current and M.current.state or "" }, " ")
+  if status ~= shown_status then
+    shown_status = status
     vim.cmd.redrawstatus()
   end
 end
@@ -570,7 +570,8 @@ function M.open_file(path, line)
 end
 
 -- These options have no per-window value, so they change only while the workspace tab is in front.
-local tab_options = { laststatus = 3, showmode = false, showtabline = 0, equalalways = false, pumheight = 10 }
+-- 'breakat' keeps file names in one piece, because lines then wrap only at spaces.
+local tab_options = { laststatus = 3, showmode = false, showtabline = 0, equalalways = false, pumheight = 10, breakat = " " }
 
 local function apply_tab_options()
   if saved_options then
@@ -659,6 +660,9 @@ local function set_autocommands()
     update_spinner()
   end)
   on("ColorScheme", theme.apply)
+  on("TermResponse", function(event)
+    theme.use_terminal_background(event.data.sequence)
+  end)
   on("ModeChanged", function()
     -- Redrawing while the completion menu opens would move the cursor back by one character.
     local completing = vim.v.event.new_mode:find("^ic") or vim.v.event.old_mode:find("^ic")
@@ -698,6 +702,7 @@ local function set_autocommands()
     end
   end)
   on("UIEnter", function()
+    theme.ask_terminal()
     vim.schedule(browser.terminal_changed)
   end)
   on("UILeave", browser.terminal_gone)
@@ -765,7 +770,7 @@ function M.toggle_details()
   local block, index = chats[session.id]:block_at(api.nvim_win_get_cursor(0)[1])
   if block and (block.kind == "tool" or block.kind == "thought") then
     block.expanded = not block.expanded
-    chats[session.id].dirty[index] = true
+    chats[session.id]:mark(index)
     M.draw()
   end
 end
@@ -778,7 +783,11 @@ local function create_buffers()
   panel_buffers.no_prompt = rows.new_buffer("abnormal-prompt")
   panel_buffers.no_chat = rows.new_buffer("abnormal-chat")
   browser.setup(panel_buffers.browser, queue_draw)
-  rows.set(panel_buffers.no_chat, { rows.row(""), rows.row("  Room for another session. Start one with :Abnormal new <dir>.", "AbDim") })
+  rows.set(panel_buffers.no_chat, {
+    rows.row(""),
+    rows.row("  No session here", "AbStrong"),
+    rows.row(("  %s starts one in this worktree. %s finds the others."):format(actions.label_of("session"), actions.label_of("palette")), "AbDim"),
+  })
 end
 
 function M.open()
@@ -792,8 +801,8 @@ function M.open()
   end
   theme.apply()
   if not panel_buffers.sessions then
-    create_buffers()
     actions.map_global()
+    create_buffers()
     for _, panel in ipairs({ "sessions", "changes", "browser" }) do
       actions.map_panel(panel_buffers[panel], panel)
     end
@@ -814,6 +823,7 @@ function M.open()
   vim.cmd("tab split")
   windows.tab = api.nvim_get_current_tabpage()
   set_autocommands()
+  theme.ask_terminal()
   apply_tab_options()
   wanted = wanted or vim.deepcopy(layout.all()[layout.find(layout.current)].tree)
   arrange(wanted)

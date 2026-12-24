@@ -38,9 +38,15 @@ local function permission(session)
   return { " " .. label .. " " }
 end
 
+-- A narrower chat leaves out the worktree, so that its title can be read.
+local place_width = 72
+
 local texts = {
   chat = function(session, width)
-    local right = { { session.agent .. " " }, permission(session), { " " .. sidebar.place(session) } }
+    local right = { { session.agent .. " " }, permission(session) }
+    if width >= place_width then
+      right[3] = { " " .. sidebar.place(session) }
+    end
     return titled(sidebar.icon(session) .. " ", session.title, right, width)
   end,
   prompt = function(session, width)

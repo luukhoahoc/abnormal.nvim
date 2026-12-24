@@ -36,7 +36,7 @@ store.add_text(session, "user", "Fix the login")
 store.begin_turn(session)
 store.append(session, "text", "Look at `login()`:\n```lua\nlocal x")
 store.append(session, "text", " = 1\n```\nDone")
-t.equal(vim.list_slice(text(), 1, 10), { "", "", "  ❯ Fix the login", "", "", "  Look at `login()`:", "", "    local x = 1", "", "  Done" })
+t.equal(vim.list_slice(text(), 1, 10), { "", "", "  ❯ Fix the login", "", "", "  Look at login():", "", "    local x = 1", "", "  Done" })
 assert(vim.list_contains(highlight_at("login()"), "AbInlineCode"))
 assert(vim.list_contains(highlight_at("local x"), "AbCode"))
 
@@ -63,6 +63,32 @@ t.equal(coloured_lines("AbUser"), 3)
 shown:mark(2)
 shown:flush("+")
 t.equal(coloured_lines("AbUser"), 3)
+
+-- A command that waits for an answer is only on its card, and a step with details keeps its distance from the next.
+store.tool(session, "asked", { tool = "execute", title = "make" })
+store.ask(session, "asked", { { optionId = "1", kind = "allow_once", name = "" } })
+assert(table.concat(text(), "\n"):find("  Done\n\n\n  omp wants to run\n  $ make\n", 1, true), table.concat(text(), "\n"))
+store.answered(session, store.pending(session)[1], false)
+store.tool(session, "asked", { status = "failed", output = { "no rule" } })
+store.tool(session, "after", { tool = "search", title = "rule", status = "completed" })
+assert(table.concat(text(), "\n"):find("    no rule\n\n  search  rule", 1, true), table.concat(text(), "\n"))
+
+-- Wrapped lines of a list start below its text, and names of files stay in one piece.
+do
+  local list = chat.new(store.add_session({ agent = "omp", cwd = "/", project = "demo", blocks = { { kind = "text", lines = { "- " .. ("word "):rep(9) .. "src/login.test.js" } } } }))
+  list:mark(1)
+  list:flush()
+  local float = api.nvim_open_win(list.buf, false, { relative = "editor", row = 0, col = 0, width = 52, height = 9 })
+  local breakat = vim.o.breakat
+  vim.o.breakat = " "
+  require("abnormal.windows").show(float, list.buf, "chat")
+  local column = t.lines(list.buf)[2]:find("src/", 1, true)
+  vim.cmd.redraw()
+  local first, wrapped = vim.fn.screenpos(float, 2, 5), vim.fn.screenpos(float, 2, column)
+  t.equal({ wrapped.row, wrapped.col }, { first.row + 1, first.col })
+  vim.o.breakat = breakat
+  api.nvim_win_close(float, true)
+end
 
 -- A tool is one row, whatever happens to it.
 store.tool(session, "run", { tool = "execute", title = "pnpm test\n--run", status = "in_progress" })

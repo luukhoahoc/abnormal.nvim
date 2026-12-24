@@ -9,12 +9,15 @@ local api = vim.api
 local M = { tab = nil }
 
 local backgrounds = { chat = "Normal", blank = "Normal", prompt = "AbRaised" }
-local bar_highlights = "WinBar:AbBar,WinBarNC:AbBarNC,WinSeparator:AbSeparator"
+local margins = { prompt = "  ", terminal = "  " }
+local bar_highlights = "WinBar:AbBar,WinBarNC:AbBarNC,"
+local separator = "WinSeparator:AbSeparator"
+local chat_separator = "WinSeparator:AbChatSeparator"
 M.statusline = "%!v:lua.require'abnormal.statusline'.render()"
 
 local panel_options = {
   statusline = M.statusline,
-  fillchars = "vert: ,horiz: ,horizup: ,horizdown: ,vertleft: ,vertright: ,verthoriz: ,eob: ",
+  fillchars = "vert:█,horiz: ,horizup:█,horizdown:█,vertleft:█,vertright:█,verthoriz:█,eob: ,lastline:.",
   number = false,
   relativenumber = false,
   signcolumn = "no",
@@ -27,8 +30,8 @@ local panel_options = {
   wrap = true,
   linebreak = true,
   breakindent = true,
-  conceallevel = 2,
-  concealcursor = "nc",
+  breakindentopt = "list:-1",
+  conceallevel = 0,
 }
 
 function M.is_visible()
@@ -70,10 +73,10 @@ function M.show(win, buf, panel)
   local background = backgrounds[panel] or "AbSide"
   set_options(win, panel_options)
   set_options(win, {
-    winhighlight = ("Normal:%s,EndOfBuffer:%s,LineNr:%s,CursorLineNr:%s,CursorLine:AbSelected,"):format(background, background, background, background) .. bar_highlights,
-    statuscolumn = panel == "prompt" and "  " or "",
-    -- The prompt shows exactly what will be sent.
-    conceallevel = panel == "prompt" and 0 or panel_options.conceallevel,
+    winhighlight = ("Normal:%s,EndOfBuffer:%s,LineNr:%s,CursorLineNr:%s,CursorLine:AbSelected,"):format(background, background, background, background)
+      .. bar_highlights
+      .. (background == "Normal" and chat_separator or separator),
+    statuscolumn = margins[panel] or "",
     winfixwidth = panel == "sessions",
     winfixheight = panel == "prompt",
   })
@@ -94,7 +97,7 @@ end
 -- A normal window for the user's files, with the bars of the workspace.
 function M.style_code(win)
   M.reset(win)
-  set_options(win, { statusline = M.statusline, winbar = " %f %m", winhighlight = bar_highlights })
+  set_options(win, { statusline = M.statusline, winbar = " %f %m", winhighlight = bar_highlights .. separator })
 end
 
 function M.show_code(win, buf)

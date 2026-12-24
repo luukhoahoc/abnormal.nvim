@@ -1,8 +1,8 @@
 -- Writes styled rows into a buffer.
 --
--- A row is { segments = { { text, highlight, conceal }, ... } } with three optional fields:
+-- A row is { segments = { { text, highlight }, ... } } with three optional fields:
 --   line   highlight for the whole line
---   right  { text, highlight } shown at the right edge
+--   right  { { text, highlight }, ... } shown at the right edge
 --   marks  { { from, to, highlight }, ... } byte ranges, for syntax colours
 local M = {}
 
@@ -25,8 +25,8 @@ local function decorate(buf, line, row)
   local column = 0
   for _, segment in ipairs(row.segments) do
     local stop = column + #segment[1]
-    if (segment[2] or segment[3]) and stop > column then
-      api.nvim_buf_set_extmark(buf, namespace, line, column, { end_col = stop, hl_group = segment[2], conceal = segment[3] })
+    if segment[2] and stop > column then
+      api.nvim_buf_set_extmark(buf, namespace, line, column, { end_col = stop, hl_group = segment[2] })
     end
     column = stop
   end
@@ -37,7 +37,7 @@ local function decorate(buf, line, row)
     api.nvim_buf_set_extmark(buf, namespace, line, 0, { end_row = line + 1, hl_group = row.line, hl_eol = true, priority = 10, strict = false })
   end
   if row.right then
-    api.nvim_buf_set_extmark(buf, namespace, line, 0, { virt_text = { row.right }, virt_text_pos = "right_align", hl_mode = "combine" })
+    api.nvim_buf_set_extmark(buf, namespace, line, 0, { virt_text = row.right, virt_text_pos = "right_align", hl_mode = "combine" })
   end
 end
 
@@ -96,11 +96,15 @@ function M.set(buf, new)
   shown[buf] = new
 end
 
+-- What stands before the text of a list item, a changed line, a prompt or a command. Wrapped lines start below the text.
+local lead = [[^\s*\%([-+❯$]\s*\|\d\+[.)]\s\+\)]]
+
 function M.new_buffer(filetype)
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "hide"
   vim.bo[buf].modifiable = false
   vim.bo[buf].filetype = filetype
+  vim.bo[buf].formatlistpat = lead
   return buf
 end
 

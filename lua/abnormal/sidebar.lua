@@ -8,8 +8,8 @@ local M = { by_project = false }
 
 local looks = {
   waiting = { icon = "●", highlight = "AbYellow" },
-  working = { icon = "▸", highlight = "AbBlue" },
-  starting = { icon = "▸", highlight = "AbBlue" },
+  working = { icon = "◆", highlight = "AbBlue" },
+  starting = { icon = "◆", highlight = "AbBlue" },
   done = { icon = "✓", highlight = "AbGreen" },
   idle = { icon = "○", highlight = "AbDim" },
   error = { icon = "✗", highlight = "AbRed" },
@@ -58,22 +58,36 @@ local function session_row(session, selected, indent, detail, width)
       { blocks.shorten(session.title, width - #indent - 2 - #right), session.state ~= "saved" and "AbStrong" or nil },
     },
     line = selected,
-    right = { right, "AbDim" },
+    right = { { right, "AbDim" } },
   }
+end
+
+local function members_of(group)
+  return vim.tbl_filter(function(session)
+    return vim.list_contains(group.states, session.state)
+  end, store.sessions)
+end
+
+-- Every session, those that need the user first.
+function M.ordered()
+  return vim.iter(groups):map(members_of):flatten():totable()
 end
 
 local function add_states(add, current, width)
   for _, group in ipairs(groups) do
-    local members = vim.tbl_filter(function(session)
-      return vim.list_contains(group.states, session.state)
-    end, store.sessions)
+    local members = members_of(group)
     if #members > 0 then
       add(rows.row("  " .. group.title, group.highlight))
       for _, session in ipairs(members) do
         local item = { session = session, root = session.root, path = session.worktree }
         local selected = session == current and "AbSelected" or nil
-        add(session_row(session, selected, "  ", "", width), item)
-        add(rows.row("    " .. blocks.shorten(session.agent .. "  " .. M.place(session), width - 6), "AbDim", selected), item)
+        if session.state == "saved" then
+          -- There can be many of these, so each gets one line.
+          add(session_row(session, selected, "  ", session.agent .. " ", width), item)
+        else
+          add(session_row(session, selected, "  ", "", width), item)
+          add(rows.row("    " .. blocks.shorten(session.agent .. "  " .. M.place(session), width - 6), "AbDim", selected), item)
+        end
       end
       add(rows.row(""))
     end
@@ -114,7 +128,7 @@ local function add_projects(add, current, width)
       local item = { root = project.root, path = place.path }
       local note = #place.sessions == 0 and "no session  " or ""
       local branch = blocks.shorten(place.branch or vim.fs.basename(place.path), width - 5 - #note)
-      add(rows.row("    " .. branch, "AbHeading", nil, { note, "AbDim" }), item)
+      add(rows.row("    " .. branch, "AbHeading", nil, { { note, "AbDim" } }), item)
       for _, session in ipairs(place.sessions) do
         local selected = session == current and "AbSelected" or nil
         add(session_row(session, selected, "    ", session.agent .. " ", width), { session = session, root = project.root, path = place.path })

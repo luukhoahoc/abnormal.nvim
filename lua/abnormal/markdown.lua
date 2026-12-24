@@ -10,6 +10,7 @@ function M.new()
   return { done = 0, rows = {} }
 end
 
+-- The marks themselves are left out. Concealed text would still count when Neovim wraps a line.
 local function inline(text, segments)
   local position = 1
   while position <= #text do
@@ -26,9 +27,7 @@ local function inline(text, segments)
     local width = is_code and 1 or 2
     local highlight = is_code and "AbInlineCode" or "AbStrong"
     segments[#segments + 1] = { text:sub(position, from - 1) }
-    segments[#segments + 1] = { text:sub(from, from + width - 1), highlight, "" }
     segments[#segments + 1] = { text:sub(from + width, to - width), highlight }
-    segments[#segments + 1] = { text:sub(to - width + 1, to), highlight, "" }
     position = to + 1
   end
   segments[#segments + 1] = { text:sub(position) }
@@ -39,13 +38,17 @@ local function prose(text)
   if vim.trim(text) == "" then
     return { segments = { { "" } } }
   end
-  local marks, heading = text:match("^(#+%s+)(.*)$")
-  if marks then
-    return { segments = { { indent }, { marks, "AbHeading", "" }, { heading, "AbHeading" } } }
+  local heading = text:match("^#+%s+(.*)$")
+  if heading then
+    return { segments = { { indent }, { heading, "AbHeading" } } }
   end
   local lead, item = text:match("^(%s*)[-*]%s+(.*)$")
   if lead then
     return inline(item, { { indent .. lead }, { "- ", "AbBlue" } })
+  end
+  local before, number, step = text:match("^(%s*)(%d+[.)]%s+)(.*)$")
+  if number then
+    return inline(step, { { indent .. before }, { number, "AbBlue" } })
   end
   return inline(text, { { indent } })
 end
@@ -77,7 +80,7 @@ local function add_line(cache, text)
       close_code(cache)
       cache.rows[#cache.rows + 1] = { segments = { { "" } }, line = "AbCode" }
     else
-      cache.rows[#cache.rows + 1] = { segments = { { "" } }, line = "AbCode", right = { fence .. "  ", "AbDim" } }
+      cache.rows[#cache.rows + 1] = { segments = { { "" } }, line = "AbCode", right = { { fence .. "  ", "AbDim" } } }
       cache.code = { language = fence, lines = {}, first = #cache.rows + 1 }
     end
   elseif cache.code then

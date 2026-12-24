@@ -21,6 +21,9 @@ function Chat:mark(index)
   if index > 1 and not self.rows[index] then
     -- A new block means the one above has received its last line.
     self.dirty[index - 1] = true
+  elseif self.rows[index + 1] then
+    -- The next block keeps its distance from a step that shows details.
+    self.dirty[index + 1] = true
   end
 end
 

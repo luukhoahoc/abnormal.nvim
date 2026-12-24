@@ -3,7 +3,6 @@ local actions = require("abnormal.actions")
 local blocks = require("abnormal.blocks")
 local rows = require("abnormal.rows")
 local sidebar = require("abnormal.sidebar")
-local store = require("abnormal.store")
 local windows = require("abnormal.windows")
 
 local api = vim.api
@@ -30,7 +29,7 @@ end
 -- open_session(session) and go_to(panel) come from the workspace.
 local function collect(open_session, go_to)
   local items = {}
-  for _, session in ipairs(store.sessions) do
+  for _, session in ipairs(sidebar.ordered()) do
     items[#items + 1] = {
       icon = sidebar.icon(session),
       highlight = sidebar.highlight(session),
@@ -85,17 +84,19 @@ function M.open(open_session, go_to)
   vim.b[input].completion = false
   local list_win = float(list, false, { row = top + 3, width = width, height = max_rows, focusable = false, border = no_top })
   local input_win = float(input, true, { row = top, width = width, height = 1, title = " Go to " })
+  api.nvim_set_option_value("statuscolumn", " ", { scope = "local", win = input_win })
   api.nvim_set_option_value("cursorline", true, { scope = "local", win = list_win })
   api.nvim_set_option_value("wrap", false, { scope = "local", win = list_win })
 
   local function update()
     local query = vim.trim(api.nvim_buf_get_lines(input, 0, 1, false)[1])
     shown = query == "" and items or vim.fn.matchfuzzy(items, query, { key = "search" })
-    rows.set(list, vim.tbl_map(function(item)
+    local found = vim.tbl_map(function(item)
       local detail = " " .. item.detail .. " "
       local text = blocks.shorten(item.text, width - 4 - vim.fn.strdisplaywidth(detail))
-      return { segments = { { " " .. item.icon .. " ", item.highlight }, { text } }, right = { detail, "AbDim" } }
-    end, shown))
+      return { segments = { { " " .. item.icon .. " ", item.highlight }, { text } }, right = { { detail, "AbDim" } } }
+    end, shown)
+    rows.set(list, #found > 0 and found or { rows.row(" Nothing matches.", "AbDim") })
     local height = math.max(1, math.min(#shown, max_rows, vim.o.lines - top - 8))
     api.nvim_win_set_height(list_win, height)
     api.nvim_win_set_cursor(list_win, { 1, 0 })
@@ -157,6 +158,18 @@ function M.show_keys()
   local function title(text)
     shown[#shown + 1] = rows.row("  " .. text, "AbStrong")
   end
+  local function add_panel(panel)
+    title(panel:sub(1, 1):upper() .. panel:sub(2))
+    for _, action in ipairs(actions.panels[panel]) do
+      shown[#shown + 1] = key_row(action.key, action.text)
+    end
+    shown[#shown + 1] = rows.row("")
+  end
+  -- The panel with the cursor comes first.
+  local here = vim.w.abnormal_panel
+  if actions.panels[here] then
+    add_panel(here)
+  end
   title("Everywhere")
   for _, action in ipairs(actions.global) do
     local text = actions.text(action)
@@ -164,16 +177,12 @@ function M.show_keys()
       shown[#shown + 1] = key_row(actions.label(action), text)
     end
   end
+  shown[#shown + 1] = rows.row("")
   for _, panel in ipairs(actions.panel_order) do
-    if #actions.panels[panel] > 0 then
-      shown[#shown + 1] = rows.row("")
-      title(panel:sub(1, 1):upper() .. panel:sub(2))
-      for _, action in ipairs(actions.panels[panel]) do
-        shown[#shown + 1] = key_row(action.key, action.text)
-      end
+    if panel ~= here then
+      add_panel(panel)
     end
   end
-  shown[#shown + 1] = rows.row("")
   title("Windows, as always in Neovim")
   shown[#shown + 1] = key_row("Ctrl-w hjkl", "Go to the panel on that side")
   shown[#shown + 1] = key_row("Ctrl-w HJKL", "Move the panel to that side")

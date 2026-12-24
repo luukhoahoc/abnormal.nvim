@@ -95,15 +95,15 @@ local function draw(buf, files)
     add(rows.row("  No changes in this worktree yet.", "AbDim"))
   end
   for _, file in ipairs(files) do
-    local count = file.new and #file.lines == 0 and "new  " or ("+%d -%d  "):format(file.added, file.removed)
+    local count = file.new and #file.lines == 0 and { { "new  ", "AbDim" } } or blocks.counts(file.added, file.removed)
     local mark = file.new and { "  A ", "AbGreen" } or { "  M ", "AbYellow" }
-    add({ segments = { mark, { file.path, "AbStrong" } }, right = { count, "AbDim" } }, { path = file.path })
+    add({ segments = { mark, { file.path, "AbStrong" } }, right = count }, { path = file.path })
   end
   for index = 1, math.min(#files, file_limit) do
     local file = files[index]
     if #file.lines > 0 then
       add(rows.row(""))
-      add(rows.row("  " .. file.path, "AbDim"), { path = file.path })
+      add(rows.row("  " .. file.path, "AbStrong"), { path = file.path })
       local previous = " "
       for position, row in ipairs(blocks.patch_rows(file.path, file.lines, "  ")) do
         local sign, spot = file.lines[position]:sub(1, 1), file.places[position]

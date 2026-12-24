@@ -159,23 +159,36 @@ local function dim_rows(lines)
   end, lines)
 end
 
+-- How many lines were added and removed, for the right edge of a row.
+function M.counts(added, removed)
+  local parts = {}
+  if added > 0 or removed == 0 then
+    parts[1] = { "+" .. added, "AbGreen" }
+  end
+  if removed > 0 then
+    parts[#parts + 1] = { (#parts > 0 and " -" or "-") .. removed, "AbRed" }
+  end
+  parts[#parts + 1] = { "  " }
+  return parts
+end
+
 local function tool_result(block, context)
   if block.ask then
-    return { "needs you  ", "AbYellow" }
+    return { { "needs you  ", "AbYellow" } }
   elseif block.rejected then
-    return { "rejected  ", "AbYellow" }
+    return { { "rejected  ", "AbYellow" } }
   elseif block.status == "failed" then
-    return { "failed  ", "AbRed" }
+    return { { "failed  ", "AbRed" } }
   elseif block.status == "stopped" then
-    return { "stopped  ", "AbDim" }
+    return { { "stopped  ", "AbDim" } }
   elseif block.edits then
     local diff = diff_of(block, context)
-    return { vim.trim(("+%d%s"):format(diff.added, diff.removed > 0 and " -" .. diff.removed or "")) .. "  ", "AbDim" }
+    return M.counts(diff.added, diff.removed)
   elseif block.status == "completed" then
     local lines = block.output and #block.output or 0
-    return { (block.tool == "read" and lines > 0) and lines .. " lines  " or "done  ", "AbDim" }
+    return { { (block.tool == "read" and lines > 0) and lines .. " lines  " or "done  ", "AbDim" } }
   end
-  return { "running  ", "AbBlue" }
+  return { { "running  ", "AbBlue" } }
 end
 
 local function add_card(rows, block, context)
@@ -209,6 +222,11 @@ local function add_card(rows, block, context)
 end
 
 local function add_tool(rows, block, context)
+  if block.ask and block.tool == "execute" then
+    -- The card shows the whole command, so a row above it would only repeat that.
+    add_card(rows, block, context)
+    return
+  end
   local label = labels[block.tool] or "tool"
   local is_file = block.path and block.tool ~= "execute" and block.tool ~= "search"
   local target = is_file and table.concat(edited_paths(block, context), ", ") or block.title or ""
@@ -217,7 +235,10 @@ local function add_tool(rows, block, context)
     first_line = first_line .. " …"
   end
   local right = tool_result(block, context)
-  local width = context.width - 10 - vim.fn.strdisplaywidth(right[1]) - 1
+  local right_text = vim.iter(right):map(function(part)
+    return part[1]
+  end):join("")
+  local width = context.width - 10 - vim.fn.strdisplaywidth(right_text) - 1
   rows[#rows + 1] = { segments = { { ("  %-8s"):format(label), "AbBlue" }, { M.shorten(first_line, width) } }, right = right }
 
   if block.edits then
@@ -238,7 +259,8 @@ end
 function M.render(block, context)
   local rows = {}
   local previous = context.previous
-  if not (previous and previous.kind == "tool" and block.kind == "tool") then
+  local continues_steps = previous and previous.kind == "tool" and block.kind == "tool"
+  if not continues_steps or previous.has_details then
     rows[1] = row("")
   end
   if block.kind == "user" then
@@ -263,7 +285,9 @@ function M.render(block, context)
       rows[#rows + 1] = row("  " .. line, "AbRed")
     end
   else
+    local rows_before = #rows
     add_tool(rows, block, context)
+    block.has_details = #rows > rows_before + 1
   end
   return rows
 end

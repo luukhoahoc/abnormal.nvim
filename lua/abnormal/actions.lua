@@ -55,7 +55,10 @@ M.global = {
   { id = "keys", key = "?", text = "Every key", run = call(workspace, "show_keys"), anywhere = true },
 }
 
+local asking, busy = { "waiting" }, { "starting", "working", "waiting" }
+
 -- These work in one panel. hint is the short text for the statusline.
+-- With states, the hint is shown only while the open session is in one of them.
 -- Entries without run are mapped by the panel itself and stand here for the key list.
 M.panels = {
   sessions = {
@@ -68,7 +71,7 @@ M.panels = {
   },
   chat = {
     { key = "i", text = "Write a prompt", hint = "write", run = call(workspace, "write_prompt") },
-    { key = "1 2 3", text = "Answer the agent", hint = "answer" },
+    { key = "1 2 3", text = "Answer the agent", hint = "answer", states = asking },
     { key = "<CR>", text = "Show or hide the details of a step", hint = "details", run = call(view, "toggle_details") },
     { key = "[[", text = "Previous turn", run = search("^  ❯", "b") },
     { key = "]]", text = "Next turn", hint = "turns", run = search("^  ❯", "") },
@@ -77,8 +80,8 @@ M.panels = {
   prompt = {
     { key = "<CR>", text = "Send the prompt, also in Insert mode", hint = "send", run = call(workspace, "send_prompt") },
     { key = "<C-j>", text = "New line in Insert mode" },
-    { key = "1 2 3", text = "Answer the agent when the prompt is empty", hint = "answer" },
-    { key = "<C-c>", text = "Stop the agent", hint = "stop", run = call(workspace, "stop_agent") },
+    { key = "1 2 3", text = "Answer the agent when the prompt is empty", hint = "answer", states = asking },
+    { key = "<C-c>", text = "Stop the agent", hint = "stop", states = busy, run = call(workspace, "stop_agent") },
   },
   changes = {
     { key = "c", modes = { "n", "x" }, text = "Comment on the line or the selected lines", hint = "comment", run = call(workspace, "comment_on_changes") },
@@ -205,14 +208,15 @@ function M.map_answers(buf, find_request)
   end
 end
 
-function M.hint(panel)
-  local parts = {}
+-- Returns a list of { key, text } for the statusline. state is that of the open session, or nil.
+function M.hints(panel, state)
+  local hints = {}
   for _, action in ipairs(M.panels[panel] or {}) do
-    if action.hint then
-      parts[#parts + 1] = action.key .. " " .. action.hint
+    if action.hint and (not action.states or vim.list_contains(action.states, state)) then
+      hints[#hints + 1] = { action.key, action.hint }
     end
   end
-  return table.concat(parts, "  ")
+  return hints
 end
 
 return M

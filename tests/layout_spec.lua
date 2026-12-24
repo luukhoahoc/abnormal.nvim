@@ -232,6 +232,19 @@ t.equal(api.nvim_win_get_cursor(0), { 2, 0 })
 t.equal(vim.bo[api.nvim_win_get_buf(window("chat"))].filetype, "abnormal-chat")
 t.equal(vim.wo.wrap, vim.go.wrap)
 
+-- The statusline fits on any screen, and offers only keys that do something now.
+press(" jp")
+local function status()
+  local text = require("abnormal.statusline").render():gsub("%%=", "")
+  return api.nvim_eval_statusline(text, { maxwidth = 1000 }).str
+end
+assert(status():find("<CR> send", 1, true) and not status():find("answer", 1, true), status())
+for _, columns in ipairs({ 200, 140, 100, 60 }) do
+  vim.o.columns = columns
+  assert(vim.fn.strdisplaywidth(status()) <= columns, columns .. ": " .. status())
+end
+vim.o.columns = 200
+
 -- Leaving gives the old window back, and other windows do not get the style of the workspace.
 workspace.toggle()
 t.equal(api.nvim_get_current_win(), first_win)
