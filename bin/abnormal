@@ -1,0 +1,70 @@
+#!/bin/sh
+# Opens the workspace in a Neovim that goes on without a terminal, and comes back to it.
+# Usage: abnormal [folder]
+#
+# Inside tmux and herdr it opens a normal Neovim, because they already keep it running.
+set -eu
+
+if [ -n "${NVIM:-}" ]; then
+  echo "abnormal: this shell runs inside Neovim. Use :Abnormal open <folder> there." >&2
+  exit 1
+fi
+
+folder=$(cd "${1:-.}" && pwd -P)
+sockets=${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}}
+server=$sockets/abnormal-$(printf %s "${NVIM_APPNAME:-nvim}" | tr / -).sock
+
+# Runs Lua with a channel to the server. Fails when there is no server or the Lua fails.
+with_server() {
+  ABNORMAL_SERVER=$server ABNORMAL_FOLDER=$folder nvim --clean --headless --cmd "lua
+    local ok, problem = pcall(function()
+      local channel = vim.fn.sockconnect('pipe', vim.env.ABNORMAL_SERVER, { rpc = true })
+      $1
+    end)
+    if not ok then
+      io.stderr:write(problem .. '\n')
+    end
+    vim.cmd(ok and 'qall!' or 'cquit')"
+}
+
+if with_server "" 2>/dev/null; then
+  if [ $# -gt 0 ]; then
+    # Not a request, because the server may be waiting for an answer that needs a screen first.
+    # The mode is asked only to know that the message has arrived.
+    with_server "
+      vim.rpcnotify(channel, 'nvim_cmd', { cmd = 'Abnormal', args = { 'open', vim.env.ABNORMAL_FOLDER } }, vim.empty_dict())
+      vim.rpcrequest(channel, 'nvim_get_mode')"
+  fi
+  exec nvim --server "$server" --remote-ui
+fi
+
+cd "$folder"
+if [ -n "${TMUX:-}" ] || [ -n "${HERDR_ENV:-}" ]; then
+  exec nvim -c Abnormal
+fi
+
+mkdir -p "$sockets"
+# Without a terminal Neovim cannot find out that it has all colours.
+colours=notermguicolors
+case ${COLORTERM:-} in truecolor | 24bit) colours=termguicolors ;; esac
+# Neovim starts the server, because not every system has setsid.
+ABNORMAL_SERVER=$server ABNORMAL_COLOURS=$colours nvim --clean --headless --cmd 'lua
+  local arguments = { "--headless", "--listen", vim.env.ABNORMAL_SERVER, "--cmd", "let g:abnormal_server = 1 | set " .. vim.env.ABNORMAL_COLOURS }
+  vim.uv.spawn(vim.v.progpath, { args = arguments, detached = true })
+  vim.cmd.qall()'
+
+tries=0
+until with_server "" 2>/dev/null; do
+  tries=$((tries + 1))
+  if [ $tries -gt 100 ]; then
+    echo "abnormal: Neovim did not start. Try: nvim --headless --listen $server" >&2
+    exit 1
+  fi
+  sleep 0.1
+done
+if ! with_server "vim.rpcrequest(channel, 'nvim_cmd', { cmd = 'Abnormal' }, vim.empty_dict())"; then
+  echo "abnormal: could not open the workspace" >&2
+  with_server "vim.rpcnotify(channel, 'nvim_command', 'qall!') vim.rpcrequest(channel, 'nvim_get_mode')" 2>/dev/null || true
+  exit 1
+fi
+exec nvim --server "$server" --remote-ui

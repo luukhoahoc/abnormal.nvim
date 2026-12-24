@@ -101,7 +101,7 @@ Chạy thật với omp, chi tiết ở `evidence/agentic-tap.md`.
 - [x] T9 (AC-7): Ba chế độ quyền (theo agent, hỏi từng bước, toàn quyền), phím đổi, nhãn trên khung chat, `run approval`, lượt thật với omp, Codex, agy và Claude Code qua endpoint 3P
 - [x] T10 (AC-8, AC-9): Diff đúng worktree, nhận xét vào prompt, terminal theo worktree, `run review`, `run terminal`
 - [x] T11 (AC-10): File lưu và mở lại phiên đúng thư mục, `run restore`
-- [ ] T12 (AC-12): Lệnh mở và gắn lại, script đóng terminal thật trong tmux, herdr và Neovim server
+- [x] T12 (AC-12): Lệnh mở và gắn lại, script đóng terminal thật trong tmux, herdr và Neovim server
 
 Đợt 3, khung browser
 

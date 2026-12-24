@@ -196,20 +196,41 @@ function M.next_permission()
   end
 end
 
+-- Goes to the newest session of a folder, or starts one. Without a folder the open session stays.
+function M.open(folder)
+  local cwd = vim.uv.fs_realpath(folder or vim.fn.getcwd())
+  if not cwd then
+    vim.notify("There is no folder " .. folder, vim.log.levels.ERROR)
+    return
+  end
+  view.open()
+  if view.current and (not folder or view.current.cwd == cwd) then
+    return
+  end
+  local last = history.last_in(cwd)
+  if last then
+    M.show_session(last)
+  else
+    M.new_session({ cwd = cwd })
+  end
+end
+
 function M.toggle()
   if windows.is_visible() then
     view.leave()
-    return
+  else
+    M.open()
   end
-  local cwd = vim.fn.getcwd()
-  view.open()
-  if not view.current then
-    local last = history.last_in(cwd)
-    if last then
-      M.show_session(last)
-    else
-      M.new_session({ cwd = cwd })
-    end
+end
+
+-- Leaves the terminal while Neovim and the agents go on.
+function M.detach()
+  if vim.g.abnormal_server then
+    vim.cmd.detach()
+  elseif vim.env.HERDR_ENV or vim.env.TMUX then
+    vim.notify("Detach from " .. (vim.env.HERDR_ENV and "herdr" or "tmux") .. " instead. Neovim goes on there")
+  else
+    vim.notify("This Neovim ends with its terminal. Start it with bin/abnormal to keep it running")
   end
 end
 

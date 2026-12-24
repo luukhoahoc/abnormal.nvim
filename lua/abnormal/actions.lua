@@ -49,6 +49,7 @@ M.global = {
   { id = "zoom", key = "z", text = "Zoom this panel, and back", run = call(view, "toggle_zoom") },
   { id = "next-layout", key = "l", text = "Next layout", run = call(view, "next_layout") },
   { id = "save-layout", key = "w", text = "Save this arrangement as layout 7", run = call(view, "save_layout") },
+  { id = "detach", key = "q", text = "Leave the terminal, agents go on", run = call(workspace, "detach"), anywhere = true },
   { id = "keys", key = "?", text = "Every key", run = call(workspace, "show_keys"), anywhere = true },
 }
 

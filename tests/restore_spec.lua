@@ -140,6 +140,16 @@ t.equal(four.blocks[1].lines, { "an old message" }, "a second try works")
 view.draw()
 assert(not shown("chat"):find("could not open"), shown("chat"))
 
+-- :Abnormal open goes to the last session of a folder and starts one only when there is none.
+local count = #store.sessions
+require("abnormal").command({ "open", other })
+t.equal({ view.current, #store.sessions }, { two, count })
+require("abnormal").command({ "open", main })
+t.equal({ view.current, #store.sessions }, { one, count })
+workspace.open("/no/such/folder")
+t.equal({ view.current, #store.sessions }, { one, count })
+view.open_session(four)
+
 -- Closing a session forgets it. Another one that is open comes next, not one of an earlier run.
 workspace.close_session(four)
 t.equal(view.current, two)

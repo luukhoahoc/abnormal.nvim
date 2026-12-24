@@ -16,7 +16,7 @@ function M.render()
   local wide = vim.o.columns >= 140
   local panel = vim.w.abnormal_panel
   local hint = panel == "prompt" and mode == "INSERT" and writing_hint or mode == "TERMINAL" and shell_hint or panel == "terminal" and "i type" or actions.hint(panel)
-  local host = vim.env.HERDR_ENV and "in herdr" or vim.env.TMUX and "in tmux" or "not in tmux or herdr"
+  local host = vim.env.HERDR_ENV and "in herdr" or vim.env.TMUX and "in tmux" or vim.g.abnormal_server and "keeps running" or "ends with the terminal"
   return table.concat({
     "%#AbStatusMode# -- " .. mode .. " -- ",
     "%#AbStatusKey# " .. layout.current:gsub("%%", "%%%%") .. " %#AbStatus# " .. (wide and host or ""),

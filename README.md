@@ -25,9 +25,22 @@ nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
 | `Enter`, `Ctrl-j` | Send the prompt, start a new line |
 | `1` `2` `3` | Answer the agent |
 | `Space ja`, `Space jg` | New session here, new session in a new git worktree |
+| `Space jq` | Leave the terminal while agents go on |
 | `g?` | Every key |
 
 `Space` stands for your leader key. A key you have already mapped stays yours, and the action is still there as a command, for example `:Abnormal zoom`. In the sessions panel, `s` groups by project, `x` closes a session and `D` deletes its worktree. Git refuses that while the worktree has uncommitted changes.
+
+## Closing the terminal
+
+Start the workspace with `bin/abnormal` from this repository, for example through a link in your `PATH`:
+
+```sh
+ln -s /path/to/abnormal.nvim/bin/abnormal ~/.local/bin/abnormal
+abnormal            # this folder
+abnormal ~/code/app # another folder
+```
+
+Outside tmux and herdr it runs Neovim as a server in the background. Close the window, or press `Space jq`, and the agents go on. Run `abnormal` again to come back to the same screen. `:qa` ends the server and its agents. In tmux and herdr it opens a normal Neovim, because they already keep it running. The statusline says which one applies. A Neovim you started yourself, outside of these, ends with its terminal.
 
 ## Sessions of last time
 
