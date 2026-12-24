@@ -4,26 +4,26 @@ AC-14 and AC-15 are judged by the author and stay FAIL until then.
 
 | ID | Result | Evidence |
 |---|---|---|
-| AC-1 | PASS | `evidence/install-run.md`, and `load` in `evidence/final-run.md` |
-| AC-2 | PASS | `layout` in `evidence/final-run.md` |
-| AC-3 | PASS | `sidebar` in `evidence/final-run.md` |
-| AC-4 | PASS | `sessions` in `evidence/final-run.md`, real omp in `evidence/proof-run.md` |
-| AC-5 | PASS | `worktree` in `evidence/final-run.md` |
-| AC-6 | PASS | `notify` in `evidence/final-run.md` |
-| AC-7 | PASS | `approval` and the real runs in `evidence/final-run.md`, agy in `evidence/acp-probe.md` |
-| AC-8 | PASS | `review` in `evidence/final-run.md` |
-| AC-9 | PASS | `terminal` in `evidence/final-run.md` |
-| AC-10 | PASS | `restore` in `evidence/final-run.md`, real agents in `evidence/acp-probe.md` |
-| AC-11 | PASS | `keymaps` in `evidence/final-run.md` |
+| AC-1 | PASS | `evidence/install-run.md`, and spec load in `evidence/final-run.md` |
+| AC-2 | PASS | spec layout in `evidence/final-run.md` |
+| AC-3 | PASS | spec sidebar in `evidence/final-run.md` |
+| AC-4 | PASS | spec sessions in `evidence/final-run.md`, real omp in `evidence/proof-run.md` |
+| AC-5 | PASS | spec worktree in `evidence/final-run.md` |
+| AC-6 | PASS | spec notify in `evidence/final-run.md` |
+| AC-7 | PASS | spec approval and the real runs in `evidence/final-run.md`, agy in `evidence/acp-probe.md` |
+| AC-8 | PASS | spec review in `evidence/final-run.md` |
+| AC-9 | PASS | spec terminal in `evidence/final-run.md` |
+| AC-10 | PASS | spec restore in `evidence/final-run.md`, real agents in `evidence/acp-probe.md` |
+| AC-11 | PASS | spec keymaps in `evidence/final-run.md` |
 | AC-12 | PASS | `evidence/final-run.md` |
 | AC-13 | PASS | `evidence/final-run.md` |
 | AC-14 | FAIL | Waiting for the author to compare `evidence/install-dark.png` and `evidence/install-light.png` with `evidence/wireframe-cockpit.png` |
 | AC-15 | FAIL | Waiting for the author to build a real feature in the workspace (T17) |
-| AC-16 | PASS | `browser` and both terminals in `evidence/final-run.md` |
-| AC-17 | PASS | `annotate` in `evidence/final-run.md`, real omp in `evidence/browser-trials.md` |
+| AC-16 | PASS | spec browser and both terminals in `evidence/final-run.md` |
+| AC-17 | PASS | spec annotate in `evidence/final-run.md`, real omp in `evidence/browser-trials.md` |
 | AC-18 | PASS | `evidence/browser-trials.md` |
 | AC-19 | PASS | `evidence/final-run.md` |
-| AC-20 | PASS | `browser` in `evidence/final-run.md`, tmux without passthrough in `evidence/browser-trials.md` |
+| AC-20 | PASS | spec browser in `evidence/final-run.md`, tmux without passthrough in `evidence/browser-trials.md` |
 
 ## Not checked
 
