@@ -8,8 +8,14 @@ vim.api.nvim_create_user_command("Abnormal", function(command)
   require("abnormal").command(command.fargs)
 end, {
   nargs = "*",
-  complete = function(_, line)
-    return line:match("^%s*Abnormal%s+new%s") and vim.fn.getcompletion("", "dir") or { "new" }
+  complete = function(lead, line)
+    if line:match("^%s*Abnormal%s+new%s") then
+      return vim.fn.getcompletion(lead, "dir")
+    end
+    local names = vim.list_extend({ "new" }, require("abnormal.actions").ids())
+    return vim.tbl_filter(function(name)
+      return vim.startswith(name, lead)
+    end, names)
   end,
   desc = "Open or leave the workspace. ':Abnormal new [dir]' starts a session",
 })

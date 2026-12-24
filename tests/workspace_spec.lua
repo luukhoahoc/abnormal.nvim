@@ -29,6 +29,7 @@ local function press(keys)
   api.nvim_feedkeys(api.nvim_replace_termcodes(keys, true, false, true), "xt", false)
 end
 
+local view = require("abnormal.view")
 local workspace = require("abnormal.workspace")
 workspace.toggle()
 t.equal(vim.tbl_count(panels()), 4, "sessions, chat, prompt and changes are open")
@@ -101,9 +102,9 @@ t.equal(#vim.fn.readfile(main .. "/notes.txt"), 3, "a refused edit writes nothin
 
 -- Drafts belong to their session.
 api.nvim_buf_set_lines(api.nvim_win_get_buf(panels().prompt), 0, -1, false, { "a draft" })
-workspace.open_session(second)
+view.open_session(second)
 t.equal(shown("prompt"), "")
-workspace.open_session(store.sessions[1])
+view.open_session(store.sessions[1])
 t.equal(shown("prompt"), "a draft")
 
 -- Colours come from the colorscheme, not from the window that has the cursor.

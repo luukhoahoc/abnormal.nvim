@@ -26,6 +26,10 @@ function M.icon(session)
   return looks[session.state].icon
 end
 
+function M.highlight(session)
+  return looks[session.state].highlight
+end
+
 function M.place(session)
   return session.project .. (session.branch and "/" .. session.branch or "")
 end

@@ -1,4 +1,5 @@
 -- Keys and the hint of the prompt buffers. agentic.nvim owns the buffers themselves.
+local actions = require("abnormal.actions")
 local store = require("abnormal.store")
 
 local api = vim.api
@@ -39,28 +40,17 @@ local function remove_agentic_keys(buf)
   end
 end
 
--- actions: send, stop, answer(block, key).
-function M.set_keys(buf, session, actions)
+function M.set_keys(buf, session)
   if vim.b[buf].abnormal_prompt then
     return
   end
   vim.b[buf].abnormal_prompt = true
   remove_agentic_keys(buf)
-  for key = 1, 9 do
-    -- With text in the prompt a number is still a count.
-    vim.keymap.set("n", tostring(key), function()
-      local request = store.pending(session)[1]
-      if not request or not M.is_empty(buf) then
-        return tostring(key)
-      end
-      vim.schedule(function()
-        actions.answer(request, key)
-      end)
-      return ""
-    end, { buffer = buf, expr = true, nowait = true, desc = "Answer the agent" })
-  end
-  vim.keymap.set("n", "<CR>", actions.send, { buffer = buf, desc = "Send the prompt" })
-  vim.keymap.set("i", "<C-s>", actions.send, { buffer = buf, desc = "Send the prompt" })
+  actions.map_panel(buf, "prompt")
+  actions.map_answers(buf, function()
+    return M.is_empty(buf) and store.pending(session)[1]
+  end)
+  vim.keymap.set("i", "<C-s>", "<Cmd>lua require('abnormal.workspace').send_prompt()<CR>", { buffer = buf, desc = "Send the prompt" })
   vim.keymap.set("i", "<CR>", function()
     if completes_more() then
       return "<C-y>"
@@ -69,14 +59,13 @@ function M.set_keys(buf, session, actions)
     local close_menu = vim.fn.pumvisible() == 1 and "<C-y>" or ""
     return close_menu .. "<Cmd>lua require('abnormal.workspace').send_prompt()<CR>"
   end, { buffer = buf, expr = true, desc = "Accept the completion, or send the prompt" })
-  for _, key in ipairs({ "<C-j>", "<S-CR>", "<M-CR>" }) do
+  for _, key in ipairs({ "<C-j>", "<S-CR>" }) do
     vim.keymap.set("i", key, "<CR>", { buffer = buf, desc = "New line" })
   end
   -- Without "popup", which draws a second window with the same text next to the menu.
   vim.bo[buf].completeopt = "menu,menuone,noinsert,fuzzy"
   -- Completion plugins would open a second menu over this one.
   vim.b[buf].completion = false
-  vim.keymap.set("n", "<C-c>", actions.stop, { buffer = buf, desc = "Stop the agent" })
   api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
     buffer = buf,
     callback = function()

@@ -1,0 +1,193 @@
+-- Everything the user can do, declared once. The keys, the palette, the key list, the hints in the
+-- statusline and the arguments of :Abnormal all come from this list.
+local api = vim.api
+local M = {}
+
+local prefix = "<leader>j"
+
+-- Loaded late, because both of these modules need this one for their keys.
+local function lazy(name)
+  return setmetatable({}, {
+    __index = function(_, key)
+      return require(name)[key]
+    end,
+  })
+end
+local view, workspace = lazy("abnormal.view"), lazy("abnormal.workspace")
+
+local function call(module, name, ...)
+  local arguments = { ... }
+  return function()
+    module[name](unpack(arguments))
+  end
+end
+
+local function search(pattern, flags)
+  return function()
+    vim.fn.search(pattern, flags .. "W")
+  end
+end
+
+-- These work in every window, after Space j. anywhere: also while the workspace is not in front.
+M.global = {
+  { id = "palette", key = "j", text = "Go to a session or an action", run = call(workspace, "open_palette"), anywhere = true },
+  { id = "next", key = "n", text = "Next session that needs you", run = call(workspace, "next_session"), anywhere = true },
+  { id = "leave", key = "o", text = "Open or leave the workspace", run = call(workspace, "toggle"), anywhere = true },
+  { id = "session", key = "a", text = "New session in this worktree", run = call(workspace, "new_session_here") },
+  { id = "worktree", key = "g", text = "New worktree with a session", run = call(workspace, "new_worktree") },
+  { id = "stop", key = "x", text = "Stop the agent", run = call(workspace, "stop_agent") },
+  { id = "sessions", key = "s", text = "Sessions panel", run = call(view, "toggle_panel", "sessions") },
+  { id = "chat", key = "c", text = "Chat", run = call(view, "go_to", "chat") },
+  { id = "prompt", key = "p", text = "Prompt", run = call(view, "go_to", "prompt") },
+  { id = "changes", key = "d", text = "Changes panel", run = call(view, "toggle_panel", "changes") },
+  { id = "code", key = "e", text = "Code panel", run = call(view, "toggle_panel", "code") },
+  { id = "terminal", key = "t", text = "Terminal panel", run = call(view, "toggle_panel", "terminal") },
+  { id = "browser", key = "b", text = "Browser panel", run = call(view, "toggle_panel", "browser") },
+  { id = "zoom", key = "z", text = "Zoom this panel, and back", run = call(view, "toggle_zoom") },
+  { id = "next-layout", key = "l", text = "Next layout", run = call(view, "next_layout") },
+  { id = "save-layout", key = "w", text = "Save this arrangement as layout 7", run = call(view, "save_layout") },
+  { id = "keys", key = "?", text = "Every key", run = call(workspace, "show_keys"), anywhere = true },
+}
+
+-- These work in one panel. hint is the short text for the statusline.
+-- Entries without run are mapped by the panel itself and stand here for the key list.
+M.panels = {
+  sessions = {
+    { key = "<CR>", text = "Open the session", hint = "open", run = call(workspace, "open_under_cursor") },
+    { key = "n", text = "New session in the worktree under the cursor", hint = "new", run = call(workspace, "new_session_under_cursor") },
+    { key = "w", text = "New worktree from the one under the cursor", hint = "worktree", run = call(workspace, "new_worktree_under_cursor") },
+    { key = "s", text = "Group by state or by project", hint = "group", run = call(workspace, "toggle_grouping") },
+    { key = "x", text = "Close the session", hint = "close", run = call(workspace, "close_under_cursor") },
+    { key = "D", text = "Delete the worktree", hint = "delete worktree", run = call(workspace, "delete_worktree_under_cursor") },
+  },
+  chat = {
+    { key = "i", text = "Write a prompt", hint = "write", run = call(workspace, "write_prompt") },
+    { key = "1 2 3", text = "Answer the agent", hint = "answer" },
+    { key = "<CR>", text = "Show or hide the details of a step", hint = "details", run = call(view, "toggle_details") },
+    { key = "[[", text = "Previous turn", run = search("^  ❯", "b") },
+    { key = "]]", text = "Next turn", hint = "turns", run = search("^  ❯", "") },
+    { key = "<C-c>", text = "Stop the agent", run = call(workspace, "stop_agent") },
+  },
+  prompt = {
+    { key = "<CR>", text = "Send the prompt, also in Insert mode", hint = "send", run = call(workspace, "send_prompt") },
+    { key = "<C-j>", text = "New line in Insert mode" },
+    { key = "1 2 3", text = "Answer the agent when the prompt is empty", hint = "answer" },
+    { key = "<C-c>", text = "Stop the agent", hint = "stop", run = call(workspace, "stop_agent") },
+  },
+  changes = {},
+  browser = {},
+}
+
+M.panel_order = { "sessions", "chat", "prompt", "changes", "browser" }
+
+local function add_layouts()
+  for index = 1, 9 do
+    table.insert(M.global, { id = "layout-" .. index, key = tostring(index), layout = index, run = call(view, "use_layout", index) })
+  end
+end
+add_layouts()
+
+-- The text of layout keys depends on the config. Returns nil for a number without a layout.
+function M.text(action)
+  if not action.layout then
+    return action.text
+  end
+  local item = require("abnormal.layout").all()[action.layout]
+  return item and "Layout " .. item.name
+end
+
+function M.run(id)
+  for _, action in ipairs(M.global) do
+    if action.id == id then
+      if action.anywhere or workspace.is_open() then
+        action.run()
+      else
+        vim.notify("Open the workspace first, with :Abnormal")
+      end
+      return true
+    end
+  end
+  return false
+end
+
+function M.ids()
+  return vim.tbl_map(function(action)
+    return action.id
+  end, M.global)
+end
+
+-- The key as the user would press it, or the command when another mapping has that key.
+function M.label(action)
+  local lhs = prefix .. action.key
+  local mapped = vim.fn.maparg(lhs, "n", false, true)
+  if mapped.desc ~= "abnormal: " .. action.id then
+    return ":Abnormal " .. action.id
+  end
+  local leader = vim.g.mapleader
+  return ((leader == nil and "\\" or leader == " " and "Space " or leader) .. "j" .. action.key)
+end
+
+function M.label_of(id)
+  for _, action in ipairs(M.global) do
+    if action.id == id then
+      return M.label(action)
+    end
+  end
+end
+
+-- Keys that the user has already mapped stay theirs.
+function M.map_global()
+  for _, action in ipairs(M.global) do
+    local lhs = prefix .. action.key
+    local mapped = vim.fn.maparg(lhs, "n", false, true)
+    if vim.tbl_isempty(mapped) or tostring(mapped.rhs):find("Abnormal", 1, true) then
+      vim.keymap.set("n", lhs, function()
+        M.run(action.id)
+      end, { desc = "abnormal: " .. action.id })
+    end
+  end
+end
+
+function M.map_panel(buf, panel)
+  for _, action in ipairs(M.panels[panel]) do
+    if action.run then
+      vim.keymap.set("n", action.key, action.run, { buffer = buf, nowait = true, desc = action.text })
+    end
+  end
+  vim.keymap.set("n", "g?", call(workspace, "show_keys"), { buffer = buf, desc = "Every key" })
+end
+
+local double_press = 1000
+local answered_at = -double_press
+
+-- A number answers only while there is a question, and is a count otherwise.
+-- find_request() returns the block to answer.
+function M.map_answers(buf, find_request)
+  for key = 1, 9 do
+    vim.keymap.set("n", tostring(key), function()
+      local request = find_request()
+      if not request then
+        -- Neovim draws nothing while it waits for the rest of a count, so an answer pressed twice
+        -- would hide what the agent does next.
+        return vim.uv.now() - answered_at < double_press and "" or tostring(key)
+      end
+      answered_at = vim.uv.now()
+      vim.schedule(function()
+        workspace.answer(request, key)
+      end)
+      return ""
+    end, { buffer = buf, expr = true, nowait = true, desc = "Answer the agent" })
+  end
+end
+
+function M.hint(panel)
+  local parts = {}
+  for _, action in ipairs(M.panels[panel] or {}) do
+    if action.hint then
+      parts[#parts + 1] = action.key .. " " .. action.hint
+    end
+  end
+  return table.concat(parts, "  ")
+end
+
+return M

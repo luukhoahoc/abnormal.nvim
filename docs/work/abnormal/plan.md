@@ -95,9 +95,9 @@ Chạy thật với omp, chi tiết ở `evidence/agentic-tap.md`.
 Đợt 2, dùng được hằng ngày
 
 - [x] T5 (AC-2): Đủ sáu bố cục, dời, co giãn, ẩn, hiện, lưu, khai báo trong config, tự thu gọn, trả lại cửa sổ cũ, `run layout`
-- [ ] T6 (AC-3, AC-5): Sidebar đầy đủ, tạo phiên kèm worktree, xóa worktree an toàn, `run sidebar`, `run worktree`
-- [ ] T7 (AC-11): `actions.lua`, phím, bảng `Space jj`, trang `g?`, kiểm tra không đè phím của tác giả, `run keymaps`
-- [ ] T8 (AC-6, AC-13): Thông báo, nhảy tới phiên chờ, báo trạng thái cho herdr, `run notify`
+- [x] T6 (AC-3, AC-5): Sidebar đầy đủ, tạo phiên kèm worktree, xóa worktree an toàn, `run sidebar`, `run worktree`
+- [x] T7 (AC-11): `actions.lua`, phím, bảng `Space jj`, trang `g?`, kiểm tra không đè phím của tác giả, `run keymaps`
+- [x] T8 (AC-6, AC-13): Thông báo, nhảy tới phiên chờ, báo trạng thái cho herdr, `run notify`
 - [ ] T9 (AC-7): Ba chế độ quyền (theo agent, hỏi từng bước, toàn quyền), phím đổi, nhãn trên khung chat, `run approval`, lượt thật với omp, Codex, agy và Claude Code qua endpoint 3P
 - [ ] T10 (AC-8, AC-9): Diff đúng worktree, nhận xét vào prompt, terminal theo worktree, `run review`, `run terminal`
 - [ ] T11 (AC-10): File lưu và mở lại phiên đúng thư mục, `run restore`

@@ -151,6 +151,9 @@ end
 
 -- One process serves every session of an agent, so all of them stop together.
 local function on_agent_lost(client)
+  if vim.v.exiting ~= vim.NIL then
+    return
+  end
   for _, session in ipairs(store.sessions) do
     if session.manager and session.manager.agent == client and session.state ~= "starting" and not session.lost then
       session.lost = true
@@ -166,12 +169,17 @@ local function provider_name(agent, permission)
   return "abnormal-" .. agent .. "-" .. permission
 end
 
+-- The integrations that herdr installs in agents would report over the state of the whole workspace.
+local function agent_environment(agent)
+  return vim.tbl_extend("force", vim.env.HERDR_PANE_ID and { HERDR_PANE_ID = "" } or {}, agent.env or {})
+end
+
 local function providers()
   local result = {}
   for name, agent in pairs(config.options.agents) do
     for _, permission in ipairs({ "agent", "ask" }) do
       local args = permission == "ask" and agent.ask_args or agent.args
-      result[provider_name(name, permission)] = { name = name, command = agent.command, args = args, env = agent.env or {} }
+      result[provider_name(name, permission)] = { name = name, command = agent.command, args = args, env = agent_environment(agent) }
     end
   end
   return result

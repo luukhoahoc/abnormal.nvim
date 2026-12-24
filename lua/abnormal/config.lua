@@ -15,6 +15,10 @@ M.defaults = {
       title_command = "/rename",
     },
   },
+  -- Called when a session that is not on screen needs you or ends.
+  notify = function(message)
+    vim.notify(("%s. %s goes there"):format(message, require("abnormal.actions").label_of("next")))
+  end,
   -- Where a new worktree goes. root is the folder of the main worktree.
   worktree_path = function(root, branch)
     return root .. "-" .. branch:gsub("/", "-")

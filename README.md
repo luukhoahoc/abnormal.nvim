@@ -15,7 +15,21 @@ nvim --headless -u NONE -l tests/run.lua
 nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
 ```
 
-`Space jo` opens and leaves the workspace. `Enter` sends, `Ctrl-j` starts a new line, `1` `2` `3` answer the agent, and `:Abnormal new <dir>` starts another session.
+## Keys
+
+| Key | Does |
+|---|---|
+| `Space jo` | Open or leave the workspace |
+| `Space jj` | Find a session or any action by name |
+| `Space jn` | Go to the next session that needs you |
+| `Enter`, `Ctrl-j` | Send the prompt, start a new line |
+| `1` `2` `3` | Answer the agent |
+| `Space ja`, `Space jg` | New session here, new session in a new git worktree |
+| `g?` | Every key |
+
+`Space` stands for your leader key. A key you have already mapped stays yours, and the action is still there as a command, for example `:Abnormal zoom`. In the sessions panel, `s` groups by project, `x` closes a session and `D` deletes its worktree. Git refuses that while the worktree has uncommitted changes.
+
+A session that is out of sight sends a message when it ends or needs you. Without focus, terminals that support it show a desktop notification. In herdr, its sidebar shows the state of the workspace.
 
 ## Layouts
 

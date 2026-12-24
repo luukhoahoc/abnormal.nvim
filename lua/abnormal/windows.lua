@@ -10,10 +10,10 @@ local M = { tab = nil }
 
 local backgrounds = { chat = "Normal", blank = "Normal", prompt = "AbRaised" }
 local bar_highlights = "WinBar:AbBar,WinBarNC:AbBarNC,WinSeparator:AbSeparator"
-local statusline = "%!v:lua.require'abnormal.statusline'.render()"
+M.statusline = "%!v:lua.require'abnormal.statusline'.render()"
 
 local panel_options = {
-  statusline = statusline,
+  statusline = M.statusline,
   fillchars = "vert: ,horiz: ,horizup: ,horizdown: ,vertleft: ,vertright: ,verthoriz: ,eob: ",
   number = false,
   relativenumber = false,
@@ -92,7 +92,7 @@ end
 -- A normal window for the user's files, with the bars of the workspace.
 function M.style_code(win)
   M.reset(win)
-  set_options(win, { statusline = statusline, winbar = " %f %m", winhighlight = bar_highlights })
+  set_options(win, { statusline = M.statusline, winbar = " %f %m", winhighlight = bar_highlights })
 end
 
 function M.show_code(win, buf)

@@ -10,7 +10,7 @@ function M.command(arguments)
     workspace.toggle()
   elseif arguments[1] == "new" then
     workspace.new_session({ cwd = arguments[2] })
-  else
+  elseif not require("abnormal.actions").run(arguments[1]) then
     vim.notify("abnormal.nvim: unknown command " .. arguments[1], vim.log.levels.ERROR)
   end
 end
