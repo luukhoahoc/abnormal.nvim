@@ -6,7 +6,7 @@ A desktop-style home for coding agents inside Neovim. Run several sessions, answ
 
 **Status: early.** It works with [omp](https://github.com/can1357/oh-my-pi), Claude Code, Codex and agy: parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, a panel with the changes, and a real web page to put notes on.
 
-![A session with omp that fixed a bug, next to its changes](docs/work/abnormal/evidence/install-dark.png)
+![Six sessions, a chat that waits for an answer, and the changes, with sample data](docs/work/abnormal/evidence/polish-dark.png)
 
 ## Install
 
@@ -153,9 +153,9 @@ require("abnormal").setup({
 
 ## Colours
 
-Every colour comes from your colorscheme, light or dark, and changes with it.
+Every colour comes from your colorscheme, light or dark, and changes with it. The workspace adjusts its own labels until they are easy to read. If your colorscheme is transparent, the panels take their tone from the background of the terminal.
 
-![The same session with a light colorscheme](docs/work/abnormal/evidence/install-light.png)
+![The same sample data with a light colorscheme](docs/work/abnormal/evidence/polish-light.png)
 
 ## Terminal
 

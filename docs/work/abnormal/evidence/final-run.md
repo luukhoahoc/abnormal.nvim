@@ -1,22 +1,32 @@
 # Final run
 
-Commit c5596ae, Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1. Everything ran on this commit unless its section names another one.
+Commit 9eb88a5 for the automated tests and the screenshots, c5596ae for the rest unless a section or a row names another one. Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1.
 
 ## Automated tests
 
-`nvim --headless -u NONE -l tests/run.lua` passed all 17 specs: annotate, approval, browser, chat, edits, keymaps, layout, load, notify, recovery, restore, review, sessions, sidebar, terminal, workspace, worktree. They use a scripted ACP agent and a scripted agent-browser.
+`nvim --headless -u NONE -l tests/run.lua` passed all 18 specs: annotate, approval, browser, chat, edits, keymaps, layout, load, notify, recovery, restore, review, sessions, sidebar, terminal, theme, workspace, worktree. They use a scripted ACP agent and a scripted agent-browser.
 
 ## Closing the terminal
 
 `scripts/close_terminal.sh` closes a real terminal while the agent answers, waits for the end of the turn, opens a new terminal and looks for the last line on the screen.
 
-| Agent | Terminal | `bin/abnormal` alone | tmux | herdr |
-|---|---|---|---|---|
-| Scripted, with a page in the browser panel | Ghostty | ok | ok | ok |
-| Scripted, with a page in the browser panel | kitty | ok | ok | ok |
-| omp | Ghostty | ok | ok | ok |
+| Agent | Terminal | Commit | `bin/abnormal` alone | tmux | herdr |
+|---|---|---|---|---|---|
+| Scripted, with a page in the browser panel | Ghostty | 9eb88a5 | ok | ok | ok |
+| Scripted, with a page in the browser panel | kitty | 9eb88a5 | ok | ok | ok |
+| omp | Ghostty | c5596ae | ok | ok | ok |
 
 In the runs with a page, it was on screen before and after, and the 18 processes of the browser ended with Neovim.
+
+## Screens
+
+Ghostty with sample sessions. The colorscheme has no background of its own here, so the tone of the panels comes from the terminal.
+
+![kanagawa, dark](polish-dark.png)
+
+![kanagawa-lotus, light](polish-light.png)
+
+Cockpit, Focus, Pair, Watch, Build, Web, the palette, the key list and a terminal of 99 columns were looked at too.
 
 ## Selectors of page notes
 
@@ -32,11 +42,11 @@ In the runs with a page, it was on screen before and after, and the 18 processes
 | Codex | 1, 1, 0, 1 | all but the refused one | yes |
 | Claude Code (commit 0069966), through a third-party endpoint and a GPT-6 Luna model | 1, 1, 0, 1 | all but the refused one | yes |
 
-The code for permissions is the same in both commits. agy was out of quota. Its earlier run is in `acp-probe.md`.
+The code for permissions is the same in both commits and in 9eb88a5. agy was out of quota. Its earlier run is in `acp-probe.md`.
 
 ## State in herdr
 
-Commit 2e0bcd0, which has the same plugin code. Two omp sessions in one Neovim, in a separate herdr session. The state comes from `herdr pane get`.
+Commit 2e0bcd0. The code that reports to herdr has not changed since. Two omp sessions in one Neovim, in a separate herdr session. The state comes from `herdr pane get`.
 
 | Sessions | herdr shows |
 |---|---|

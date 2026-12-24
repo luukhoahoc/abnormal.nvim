@@ -4,7 +4,7 @@ Builder: Codex, the main session
 Reviewer: separate GPT-6 Luna sessions, with no history of the build and a copy of the repository each
 Verdict: PASS
 
-The verdict is for commit 2e0bcd0. Later commits change only `scripts/close_terminal.sh` and files under `docs/`, and no reviewer read them.
+The verdict is for commit 2e0bcd0. No reviewer read the later commits. 9eb88a5 changes how the workspace looks, in 13 files under `lua/`, and three specs. The others change only `scripts/close_terminal.sh`, `README.md` and files under `docs/`.
 
 ## Rounds
 
