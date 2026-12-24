@@ -105,7 +105,7 @@ Chạy thật với omp, chi tiết ở `evidence/agentic-tap.md`.
 
 Đợt 3, khung browser
 
-- [ ] T13 (AC-16, AC-20): Tách khung browser từ wireframe, cập nhật khi trang đổi, báo khi thiếu công cụ, `run browser`
+- [x] T13 (AC-16, AC-20): Tách khung browser từ wireframe, cập nhật khi trang đổi, báo khi thiếu công cụ, `run browser`
 - [ ] T14 (AC-16, AC-19): Chạy trong Ghostty, kitty, tmux, herdr và khi gắn lại, đếm tiến trình sau khi thoát
 - [ ] T15 (AC-17, AC-18): Ghi chú kèm ảnh vào prompt, đánh dấu dữ liệu của trang, omp dùng chung trang, `run annotate`
 

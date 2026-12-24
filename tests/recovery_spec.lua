@@ -2,8 +2,14 @@
 local t = require("helpers")
 local agents = require("abnormal.agents")
 local store = require("abnormal.store")
+local workspace = require("abnormal.workspace")
 
-t.setup({ agents = { fake = { title_command = "/title" } } })
+t.setup({
+  agents = {
+    fake = { title_command = "/title" },
+    broken = { command = "sh", args = { "-c", "sleep 0.2; exit 1" }, permissions = { agent = {} } },
+  },
+})
 local main, other = t.repository()
 local one, two = agents.start({ cwd = main }), agents.start({ cwd = other })
 
@@ -63,3 +69,16 @@ t.wait(function()
   return one.state == "done"
 end, "the first session works again")
 t.equal(texts(one, "text")[3], "back")
+
+-- An agent that does not start leaves the windows as they are.
+vim.o.columns, vim.o.lines = 200, 50
+workspace.new_session({ cwd = main, agent = "broken" })
+local function panels()
+  return vim.tbl_map(function(win)
+    return vim.w[win].abnormal_panel
+  end, vim.api.nvim_tabpage_list_wins(0))
+end
+t.equal(panels(), { "sessions", "chat", "prompt", "changes" })
+reaches(store.sessions[3], "error")
+vim.wait(100)
+t.equal(panels(), { "sessions", "chat", "prompt", "changes" })

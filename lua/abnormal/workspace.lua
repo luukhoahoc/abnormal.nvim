@@ -1,6 +1,7 @@
 -- What the user can do with sessions, worktrees and prompts. actions.lua maps the keys.
 local agents = require("abnormal.agents")
 local blocks = require("abnormal.blocks")
+local browser = require("abnormal.browser")
 local changes = require("abnormal.changes")
 local history = require("abnormal.history")
 local palette = require("abnormal.palette")
@@ -352,6 +353,16 @@ function M.review()
       end
     end,
   })
+end
+
+function M.open_page()
+  local folder = view.current and view.current.worktree or vim.fn.getcwd()
+  vim.ui.input({ prompt = "Open: ", default = browser.url, completion = "file" }, function(address)
+    address = vim.trim(address or "")
+    if address ~= "" then
+      browser.open(address, folder)
+    end
+  end)
 end
 
 -- Sidebar. Headings stand for the open session.

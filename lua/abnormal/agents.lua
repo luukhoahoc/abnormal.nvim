@@ -13,7 +13,7 @@ local M = {}
 local required = {
   ["agentic"] = { "setup" },
   ["agentic.session_registry"] = { "create", "destroy" },
-  ["agentic.session_manager"] = { "_build_handlers", "_handle_input_submit", "on_session_ready", "stop_generation" },
+  ["agentic.session_manager"] = { "_build_handlers", "destroy", "_handle_input_submit", "on_session_ready", "stop_generation" },
   ["agentic.acp.agent_instance"] = { "get_instance" },
   ["agentic.ui.permission_manager"] = { "resolve" },
   ["agentic.utils.logger"] = { "notify" },
@@ -270,6 +270,19 @@ function M.setup()
   function manager:_build_handlers(is_replaying)
     local handlers = build_handlers(self, is_replaying)
     return creating and observe(creating, handlers, is_replaying) or handlers
+  end
+
+  -- agentic.nvim also ends sessions by itself, for example when an agent does not start. Deleting the prompt
+  -- buffer would close its window, so the workspace shows something else first.
+  local destroy = manager.destroy
+  function manager:destroy()
+    for _, session in ipairs(store.sessions) do
+      if session.manager == self then
+        session.manager = nil
+        store.set(session, {})
+      end
+    end
+    return destroy(self)
   end
 
   -- The workspace draws its own bars. Two writers on one bar would take turns and flicker.

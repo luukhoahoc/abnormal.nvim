@@ -13,7 +13,8 @@ local function lazy(name)
     end,
   })
 end
-local changes, view, workspace = lazy("abnormal.changes"), lazy("abnormal.view"), lazy("abnormal.workspace")
+local browser, changes = lazy("abnormal.browser"), lazy("abnormal.changes")
+local view, workspace = lazy("abnormal.view"), lazy("abnormal.workspace")
 
 local function call(module, name, ...)
   local arguments = { ... }
@@ -84,7 +85,17 @@ M.panels = {
     { key = "]c", text = "Next change", hint = "next", run = call(changes, "go_to_change", 1) },
     { key = "[c", text = "Previous change", run = call(changes, "go_to_change", -1) },
   },
-  browser = {},
+  browser = {
+    { key = "o", text = "Open an address, a local port or a file", hint = "open", run = call(workspace, "open_page") },
+    { key = "f", text = "Click an element or type into it", hint = "click or type", run = call(browser, "use_element") },
+    { key = "<CR>", text = "Press Enter on the page", run = call(browser, "press_enter") },
+    { key = "J", text = "Scroll the page down", hint = "scroll", run = call(browser, "scroll", "down") },
+    { key = "K", text = "Scroll the page up", run = call(browser, "scroll", "up") },
+    { key = "r", text = "Load the page again", hint = "reload", run = call(browser, "reload") },
+    { key = "H", text = "Previous page", hint = "back", run = call(browser, "back") },
+    { key = "L", text = "Next page", run = call(browser, "forward") },
+    { key = "y", text = "Copy the command that uses this page", run = call(browser, "copy_command") },
+  },
 }
 
 M.panel_order = { "sessions", "chat", "prompt", "changes", "browser" }

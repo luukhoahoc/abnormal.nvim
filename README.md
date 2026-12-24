@@ -54,6 +54,21 @@ The changes panel shows what git sees in the worktree of the open session, with 
 
 `Space jr` opens the same changes side by side with [codediff.nvim](https://github.com/esmuellert/codediff.nvim) and [review.nvim](https://github.com/georgeguimaraes/review.nvim). There `i` adds a comment, and `q` puts all of them into the prompt and comes back. codediff.nvim downloads a small library from GitHub the first time.
 
+## Browser
+
+`Space jb` opens the browser panel, and `Space j6` puts it next to the chat. It shows a real page from a hidden Chromium that [agent-browser](https://github.com/vercel-labs/agent-browser) runs with its own empty profile.
+
+| Key | Does |
+|---|---|
+| `o` | Open an address, a local port such as `3000`, or a file |
+| `f` | Put a letter on everything you can use, then click it or type into it |
+| `Enter` | Press Enter on the page |
+| `J` `K` | Scroll |
+| `r` `H` `L` | Reload, back, forward |
+| `y` | Copy the command with which an agent or a shell uses the same page |
+
+The panel follows the page, also when an agent changes it. Chromium ends together with Neovim.
+
 ## Notifications
 
 A session that is out of sight sends a message when it ends or needs you. Without focus, terminals that support it show a desktop notification. In herdr, its sidebar shows the state of the workspace.

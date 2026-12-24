@@ -105,7 +105,10 @@ function M.restore()
   end
   restored = true
   for _, entry in ipairs(state.read().sessions or {}) do
-    if permissions.rule(entry.agent, entry.permission) and not is_open_elsewhere(entry) then
+    local is_known = vim.iter(store.sessions):any(function(session)
+      return is_same(entry, session)
+    end)
+    if not is_known and permissions.rule(entry.agent, entry.permission) and not is_open_elsewhere(entry) then
       entry.server, entry.pid = nil, nil
       store.add_session(vim.tbl_extend("force", entry, { state = "saved", queue = {} }))
     end

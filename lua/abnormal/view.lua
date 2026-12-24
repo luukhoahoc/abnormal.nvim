@@ -2,6 +2,7 @@
 local actions = require("abnormal.actions")
 local agents = require("abnormal.agents")
 local bars = require("abnormal.bars")
+local browser = require("abnormal.browser")
 local changes = require("abnormal.changes")
 local chat = require("abnormal.chat")
 local config = require("abnormal.config")
@@ -317,6 +318,10 @@ local function place(win, panel, min)
     show_terminal(win)
   else
     windows.show(win, panel_buffers[panel], panel)
+  end
+  if panel == "browser" then
+    -- The window gets its size later.
+    vim.schedule(browser.show)
   end
 end
 
@@ -669,6 +674,7 @@ local function set_autocommands()
           chats[session.id]:resize(api.nvim_win_get_width(win))
         end
       end
+      browser.show()
       remember()
       queue_draw()
     end
@@ -691,7 +697,18 @@ local function set_autocommands()
       show_session_panels()
     end
   end)
-  on("VimLeavePre", herdr.release)
+  on("UIEnter", function()
+    vim.schedule(browser.terminal_changed)
+  end)
+  on("UILeave", browser.terminal_gone)
+  -- tmux forgets the image while another window is in front, and when it is attached again.
+  on("FocusGained", function()
+    browser.refresh(true)
+  end)
+  on("VimLeavePre", function()
+    herdr.release()
+    browser.close()
+  end)
   on("BufWinEnter", function()
     local win = api.nvim_get_current_win()
     -- Whoever opened the file may still have to place the cursor.
@@ -760,7 +777,7 @@ local function create_buffers()
   panel_buffers.blank = rows.new_buffer("abnormal-blank")
   panel_buffers.no_prompt = rows.new_buffer("abnormal-prompt")
   panel_buffers.no_chat = rows.new_buffer("abnormal-chat")
-  rows.set(panel_buffers.browser, { rows.row(""), rows.row("  The browser panel is not built yet.", "AbDim") })
+  browser.setup(panel_buffers.browser, queue_draw)
   rows.set(panel_buffers.no_chat, { rows.row(""), rows.row("  Room for another session. Start one with :Abnormal new <dir>.", "AbDim") })
 end
 

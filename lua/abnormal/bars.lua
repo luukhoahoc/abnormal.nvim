@@ -1,5 +1,6 @@
 -- The text above each panel.
 local blocks = require("abnormal.blocks")
+local browser = require("abnormal.browser")
 local permissions = require("abnormal.permissions")
 local sidebar = require("abnormal.sidebar")
 
@@ -59,7 +60,11 @@ local titles = { sessions = "Sessions", chat = "Chat", prompt = "Prompt", change
 
 -- session may be nil. Returns nil for panels without a bar.
 function M.text(panel, session, width)
-  if session and texts[panel] then
+  if panel == "browser" and browser.url ~= "" then
+    local path = browser.url:match("^file://(.*)")
+    local address = path and vim.fn.fnamemodify(path, ":~") or browser.url:gsub("^https?://", "")
+    return titled("", address, browser.loading and "loading" or "", width)
+  elseif session and texts[panel] then
     return texts[panel](session, width)
   end
   return titles[panel] and " " .. titles[panel]
