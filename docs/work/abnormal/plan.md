@@ -111,7 +111,7 @@ Chạy thật với omp, chi tiết ở `evidence/agentic-tap.md`.
 
 Đợt 4, nghiệm thu
 
-- [ ] T16 (AC-1, AC-14): Cài thử trên bản sao cấu hình của tác giả, ảnh với kanagawa và một theme sáng, README hướng dẫn cài
+- [x] T16 (AC-1, AC-14): Cài thử trên bản sao cấu hình của tác giả, ảnh với kanagawa và một theme sáng, README hướng dẫn cài
 - [ ] T17 (AC-15): Tác giả làm một tính năng thật chỉ bằng bàn phím và ghi nhận xét
 
 ## Assets and provenance

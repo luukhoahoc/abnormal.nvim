@@ -6,13 +6,34 @@ A desktop-style home for coding agents inside Neovim. Run several sessions, answ
 
 **Status: early.** It works with [omp](https://github.com/can1357/oh-my-pi), Claude Code, Codex and agy: parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, a panel with the changes, and a real web page to put notes on.
 
-![A real session with omp waiting for approval](docs/work/abnormal/evidence/proof-ask.png)
+![A session with omp that fixed a bug, next to its changes](docs/work/abnormal/evidence/install-dark.png)
 
-Try it in any git project. The first command downloads the pinned agentic.nvim and runs the tests. The second leaves your own Neovim config alone.
+## Install
+
+You need Neovim 0.12, git and at least one agent. Clone this repository and add one spec to [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+return {
+  dir = "~/path/to/abnormal.nvim",
+  cmd = "Abnormal",
+  keys = { { "<leader>jo", "<Cmd>Abnormal<CR>", desc = "Open or leave abnormal.nvim" } },
+  opts = {},
+}
+```
+
+lazy.nvim does not look inside a local folder by itself, so run this once and start Neovim again. It then installs the plugins this one builds on.
+
+```vim
+:Lazy update abnormal.nvim
+```
+
+Open a git project and press `Space jo`. Nothing of the workspace is loaded before that.
+
+To look at it without touching your config, run these in the repository. The first one downloads the pinned agentic.nvim and runs the tests. The second also works from any other project, with the full path.
 
 ```sh
 nvim --headless -u NONE -l tests/run.lua
-nvim -u /path/to/abnormal.nvim/docs/work/abnormal/try.lua
+nvim -u docs/work/abnormal/try.lua
 ```
 
 ## Keys
@@ -130,19 +151,11 @@ require("abnormal").setup({
 })
 ```
 
-## Wireframe
+## Colours
 
-![Wireframe with sessions, chat and changes](docs/work/abnormal/evidence/wireframe-cockpit.png)
+Every colour comes from your colorscheme, light or dark, and changes with it.
 
-![Web layout with a note on the sign-in button](docs/work/abnormal/evidence/wireframe-web.png)
-
-Try the wireframe. The sessions and chat are sample data and no agent starts. The browser panel is real and opens a sample page in a hidden Chromium.
-
-```sh
-nvim -u docs/work/abnormal/wireframe.lua
-```
-
-Press `Space j6` for the Web layout and `Space jj` for every action. In the browser panel, `a` puts a note on an element, `Ctrl-v` then `a` puts one on an area, and `f` clicks or types.
+![The same session with a light colorscheme](docs/work/abnormal/evidence/install-light.png)
 
 ## Terminal
 
@@ -157,6 +170,8 @@ Use [Ghostty](https://ghostty.org) or [kitty](https://sw.kovidgoyal.net/kitty/).
 
 - [Brief](docs/work/abnormal/brief.md) (Vietnamese)
 - [Spec and acceptance criteria](docs/work/abnormal/spec.md) (Vietnamese)
+- [Wireframe](docs/work/abnormal/wireframe.lua), with sample data. Run it with `nvim -u`
+- [Installation trial](docs/work/abnormal/evidence/install-run.md)
 - [Plugin trials](docs/work/abnormal/evidence/plugin-trials.md)
 - [Browser panel trials](docs/work/abnormal/evidence/browser-trials.md)
 - [What agents do with permissions over ACP](docs/work/abnormal/evidence/acp-probe.md)
