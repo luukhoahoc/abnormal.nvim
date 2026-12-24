@@ -1,0 +1,45 @@
+# Final run
+
+Commit 0069966, Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1. The commits after it only change files under `docs/` unless `review.md` says otherwise.
+
+## Automated tests
+
+`nvim --headless -u NONE -l tests/run.lua` passed all 17 specs: annotate, approval, browser, chat, edits, keymaps, layout, load, notify, recovery, restore, review, sessions, sidebar, terminal, workspace, worktree. They use a scripted ACP agent and a scripted agent-browser.
+
+## Closing the terminal
+
+`scripts/close_terminal.sh` closes a real terminal while the agent answers, waits for the end of the turn, opens a new terminal and looks for the last line on the screen.
+
+| Agent | Terminal | `bin/abnormal` alone | tmux | herdr |
+|---|---|---|---|---|
+| Scripted, with a page in the browser panel | Ghostty | ok | ok | ok |
+| Scripted, with a page in the browser panel | kitty | ok | ok | ok |
+| omp | Ghostty | ok | ok | ok |
+
+In the runs with a page, it was on screen before and after, and the 18 processes of the browser ended with Neovim.
+
+## Permissions
+
+`scripts/live_permissions.lua` ran four turns in one session: a write that was allowed, a write that was refused, a write with full access, and a write after asking was turned on again.
+
+| Agent | Asked | Files | Remembered the first turn |
+|---|---|---|---|
+| omp | 1, 1, 0, 1 | all but the refused one | yes |
+| Codex | 1, 1, 0, 1 | all but the refused one | yes |
+| Claude Code, through a third-party endpoint and a GPT-6 Luna model | 1, 1, 0, 1 | all but the refused one | yes |
+
+agy was out of quota on this day. Its earlier run is in `acp-probe.md`.
+
+## State in herdr
+
+Two omp sessions in one Neovim, in a separate herdr session. The state comes from `herdr pane get`.
+
+| Sessions | herdr shows |
+|---|---|
+| one, idle | idle |
+| working | working |
+| waiting for an answer | blocked |
+| waiting, working | blocked |
+| working, working | working |
+| done, done | idle |
+| Neovim closed | unknown, the agent name is gone |
