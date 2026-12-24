@@ -7,6 +7,7 @@ The first word of the prompt picks the behaviour:
   edit <file>          asks before appending to the file, in omp's edit format
   run <command>        asks before a pretend shell command
   /echo                streams back everything the client sent along with the command
+  pictures             streams the type and the content of every picture that came with the prompt
   context              streams back everything the client sent along with the prompt
   fail                 answers with an error
   die                  streams a word and exits
@@ -16,6 +17,7 @@ The first word of the prompt picks the behaviour:
 --rule=own|ask|full decides whether edits are asked for. With --modes the session mode decides: careful asks.
 FAKE_AGENT_LOG names a file that lists which sessions were loaded and closed.
 """
+import base64
 import json
 import os
 import sys
@@ -105,7 +107,8 @@ def run(session, command):
 
 def prompt(request, session, message_parts):
     text = message_parts[0]["text"]
-    word, _, rest = text.partition(" ")
+    word = text.split()[0]
+    rest = text[len(word) + 1:]
     context = "".join(part.get("text", "") for part in message_parts)
     if word == "say":
         for piece in rest.split(" "):
@@ -119,6 +122,10 @@ def prompt(request, session, message_parts):
         edit(session, rest)
     elif word == "run":
         run(session, rest)
+    elif word == "pictures":
+        for part in message_parts:
+            if part["type"] == "image":
+                say(session, f"{part['mimeType']} {base64.b64decode(part['data']).decode()}\n")
     elif word in ("context", "/echo"):
         say(session, context)
     elif word == "die":

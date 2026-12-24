@@ -14,6 +14,7 @@ local function lazy(name)
   })
 end
 local browser, changes = lazy("abnormal.browser"), lazy("abnormal.changes")
+local page_notes = lazy("abnormal.page_notes")
 local view, workspace = lazy("abnormal.view"), lazy("abnormal.workspace")
 
 local function call(module, name, ...)
@@ -88,6 +89,9 @@ M.panels = {
   browser = {
     { key = "o", text = "Open an address, a local port or a file", hint = "open", run = call(workspace, "open_page") },
     { key = "f", text = "Click an element or type into it", hint = "click or type", run = call(browser, "use_element") },
+    { key = "a", text = "Put a note on an element, for the prompt", hint = "note", run = call(workspace, "annotate") },
+    { key = "a", modes = { "x" }, text = "Put a note on an area selected with Ctrl-v", run = call(workspace, "annotate_area") },
+    { key = "x", text = "Take the notes off the page", run = call(page_notes, "clear") },
     { key = "<CR>", text = "Press Enter on the page", run = call(browser, "press_enter") },
     { key = "J", text = "Scroll the page down", hint = "scroll", run = call(browser, "scroll", "down") },
     { key = "K", text = "Scroll the page up", run = call(browser, "scroll", "up") },

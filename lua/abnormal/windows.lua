@@ -72,6 +72,8 @@ function M.show(win, buf, panel)
   set_options(win, {
     winhighlight = ("Normal:%s,EndOfBuffer:%s,LineNr:%s,CursorLineNr:%s,CursorLine:AbSelected,"):format(background, background, background, background) .. bar_highlights,
     statuscolumn = panel == "prompt" and "  " or "",
+    -- The prompt shows exactly what will be sent.
+    conceallevel = panel == "prompt" and 0 or panel_options.conceallevel,
     winfixwidth = panel == "sessions",
     winfixheight = panel == "prompt",
   })

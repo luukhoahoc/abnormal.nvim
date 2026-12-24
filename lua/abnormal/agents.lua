@@ -5,6 +5,7 @@
 -- which is why lazy.lua pins the version.
 local config = require("abnormal.config")
 local edits = require("abnormal.edits")
+local page_notes = require("abnormal.page_notes")
 local permissions = require("abnormal.permissions")
 local store = require("abnormal.store")
 
@@ -15,6 +16,7 @@ local required = {
   ["agentic.session_registry"] = { "create", "destroy" },
   ["agentic.session_manager"] = { "_build_handlers", "destroy", "_handle_input_submit", "on_session_ready", "stop_generation" },
   ["agentic.acp.agent_instance"] = { "get_instance" },
+  ["agentic.ui.file_list"] = { "add" },
   ["agentic.ui.permission_manager"] = { "resolve" },
   ["agentic.utils.logger"] = { "notify" },
   ["agentic.ui.window_decoration"] = { "render_header" },
@@ -536,7 +538,7 @@ end
 
 -- Stands in until the agent sends its own title.
 local function title_from(text)
-  local title = one_line(text)
+  local title = one_line(page_notes.summary(text))
   return vim.fn.strchars(title) > 48 and vim.fn.strcharpart(title, 0, 47) .. "…" or title
 end
 
@@ -574,6 +576,9 @@ function M.send(session, text)
   local first_message = manager._is_first_message
   local is_command = vim.startswith(text, "/")
   manager._is_first_message = first_message and not is_command
+  for _, picture in ipairs(page_notes.pictures_in(text)) do
+    manager.file_list:add(picture)
+  end
   local folder = vim.uv.cwd()
   vim.uv.chdir(session.cwd)
   local sent = manager:_handle_input_submit(text)

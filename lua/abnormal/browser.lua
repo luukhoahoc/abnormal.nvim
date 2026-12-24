@@ -9,6 +9,7 @@ local M = { url = "", loading = false, on_change = function() end }
 
 local poll_delay = 500
 local hint_namespace = api.nvim_create_namespace("abnormal_browser_hints")
+local area_namespace = api.nvim_create_namespace("abnormal_browser_area")
 local hint_keys = "asdfghjklqwertyuiopzxcvbnm"
 local typed_roles = { textbox = true, searchbox = true, combobox = true, spinbutton = true }
 
@@ -318,7 +319,7 @@ end
 
 -- Puts keys on the elements in view and calls done(element) with the one that was picked.
 -- element: ref, role, name and box = { x, y, width, height } in CSS pixels.
-local function pick_element(is_wanted, done)
+function M.pick_element(is_wanted, done)
   if not grid then
     return
   end
@@ -355,7 +356,7 @@ end
 
 -- Clicks an element, or types into it.
 function M.use_element()
-  pick_element(function(element)
+  M.pick_element(function(element)
     return element.role ~= "heading"
   end, function(element)
     local ref = "@" .. element.ref
@@ -381,6 +382,67 @@ function M.use_element()
   end)
 end
 
+-- The selected cells: top, bottom, left and right, counted from 1. nil without a selection.
+local function selected_cells()
+  local mode = vim.fn.mode()
+  if not grid or api.nvim_get_current_buf() ~= buffer or not vim.list_contains({ "v", "V", "\22" }, mode) then
+    return nil
+  end
+  local first, last = vim.fn.line("v"), vim.fn.line(".")
+  local from, to = vim.fn.virtcol("v"), vim.fn.virtcol(".")
+  if mode == "V" then
+    from, to = 1, grid.columns
+  end
+  return { top = math.min(first, last), bottom = math.max(first, last), left = math.min(from, to), right = math.max(from, to) }
+end
+
+-- The image covers the colour of a selection, so the selection gets a frame.
+local function draw_selection()
+  api.nvim_buf_clear_namespace(buffer, area_namespace, 0, -1)
+  local cells = selected_cells()
+  if not cells then
+    return
+  end
+  local function put(row, column, text)
+    api.nvim_buf_set_extmark(buffer, area_namespace, row - 1, 0, { virt_text = { { text, "AbKey" } }, virt_text_win_col = column - 1 })
+  end
+  local side = (" "):rep(cells.right - cells.left + 1)
+  put(cells.top, cells.left, side)
+  put(cells.bottom, cells.left, side)
+  for row = cells.top + 1, cells.bottom - 1 do
+    put(row, cells.left, " ")
+    put(row, cells.right, " ")
+  end
+end
+
+-- The part of the page under the selection, in CSS pixels, or nil without a selection. Ends Visual mode.
+function M.selected_area()
+  local cells = selected_cells()
+  if not cells then
+    return nil
+  end
+  vim.cmd("normal! \27")
+  draw_selection()
+  return {
+    x = (cells.left - 1) * grid.width,
+    y = (cells.top - 1) * grid.height,
+    width = (cells.right - cells.left + 1) * grid.width,
+    height = (cells.bottom - cells.top + 1) * grid.height,
+  }
+end
+
+-- Runs JavaScript in the page and shows what it changed.
+function M.evaluate(script, done)
+  run({ "eval", script }, function(data)
+    M.refresh(true)
+    done(data.result)
+  end)
+end
+
+function M.capture(path, done)
+  run({ "screenshot", path }, done)
+end
+
 function M.copy_command()
   vim.fn.setreg("+", M.command())
   vim.fn.setreg('"', M.command())
@@ -389,6 +451,7 @@ end
 
 function M.setup(buf, on_change)
   buffer, M.on_change = buf, on_change
+  api.nvim_create_autocmd({ "CursorMoved", "ModeChanged" }, { buffer = buf, callback = draw_selection })
 end
 
 function M.close()

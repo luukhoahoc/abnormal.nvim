@@ -4,7 +4,7 @@
 
 A desktop-style home for coding agents inside Neovim. Run several sessions, answer them, review their changes, and leave notes on the web page you are building, all without touching the mouse. Layouts are yours to rearrange, and agents keep working when the terminal closes. It combines existing plugins and adds the shell that ties them together.
 
-**Status: early proof.** It works with [omp](https://github.com/can1357/oh-my-pi), Claude Code, Codex and agy: parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, and a panel with the changes. The rest of this page describes where it is going.
+**Status: early.** It works with [omp](https://github.com/can1357/oh-my-pi), Claude Code, Codex and agy: parallel sessions in git worktrees, a live chat, diffs before you approve, six layouts, a shell per worktree, a panel with the changes, and a real web page to put notes on.
 
 ![A real session with omp waiting for approval](docs/work/abnormal/evidence/proof-ask.png)
 
@@ -62,12 +62,18 @@ The changes panel shows what git sees in the worktree of the open session, with 
 |---|---|
 | `o` | Open an address, a local port such as `3000`, or a file |
 | `f` | Put a letter on everything you can use, then click it or type into it |
+| `a` | Put a numbered note on an element. After selecting an area with `Ctrl-v`, put it on the area |
+| `x` | Take the notes off the page |
 | `Enter` | Press Enter on the page |
 | `J` `K` | Scroll |
 | `r` `H` `L` | Reload, back, forward |
 | `y` | Copy the command with which an agent or a shell uses the same page |
 
 The panel follows the page, also when an agent changes it. Chromium ends together with Neovim.
+
+A note adds its number, the element, its selector and your comment to the prompt. The agent also gets a screenshot with the numbers and the command that uses the same page. Text from the page stands between `<page-data>` marks, with a line that tells the agent to treat it as data. Nothing is sent until you send the prompt, and then the notes leave the page.
+
+![A note on a button and one on an area](docs/work/abnormal/evidence/browser-notes.png)
 
 ## Notifications
 

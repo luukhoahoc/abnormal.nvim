@@ -162,16 +162,16 @@ t.equal(log(), { "open " .. browser.url, ("set viewport %d %d 1"):format(width *
 t.equal({ #panel_lines(), vim.fn.strdisplaywidth(panel_lines()[1]) }, { height, width })
 
 local addresses = {
-  ["3000"] = "http://localhost:3000",
-  [":3000/a"] = "http://localhost:3000/a",
-  ["localhost:5173/x"] = "http://localhost:5173/x",
-  ["127.0.0.1:8000"] = "http://127.0.0.1:8000",
-  ["example.com/a:b"] = "https://example.com/a:b",
-  ["http://example.com"] = "http://example.com",
+  { "3000", "http://localhost:3000" },
+  { ":3000/a", "http://localhost:3000/a" },
+  { "localhost:5173/x", "http://localhost:5173/x" },
+  { "127.0.0.1:8000", "http://127.0.0.1:8000" },
+  { "example.com/a:b", "https://example.com/a:b" },
+  { "http://example.com", "http://example.com" },
 }
-for text, address in pairs(addresses) do
-  open(text)
-  t.equal(browser.url, address)
+for _, address in ipairs(addresses) do
+  open(address[1])
+  t.equal(browser.url, address[2])
 end
 open("localhost:3000")
 t.wait(function()

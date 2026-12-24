@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stands in for agent-browser. A screenshot is not a real image but a description of the page, which is enough
 to see when the panel draws it. The page is kept in $FAKE_BROWSER/page.json and every command in $FAKE_BROWSER/log."""
+import fcntl
 import json
 import os
 import sys
@@ -8,7 +9,10 @@ import sys
 folder = os.environ["FAKE_BROWSER"]
 page_file = os.path.join(folder, "page.json")
 arguments = [argument for argument in sys.argv[3:] if argument != "--json"]
-page = {"history": ["about:blank"], "at": 0, "scroll": 0, "text": "", "done": []}
+page = {"history": ["about:blank"], "at": 0, "scroll": 0, "text": "", "done": [], "boxes": []}
+# Commands can overlap. The real one hands them to a single process, so here they take turns too.
+lock = open(os.path.join(folder, "lock"), "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
 if os.path.exists(page_file):
     with open(page_file) as file:
         page = json.load(file)
@@ -32,11 +36,25 @@ def save():
 
 
 name, rest = arguments[0], arguments[1:]
-if name not in ("screenshot", "get"):
+if name not in ("screenshot", "get", "eval"):
     with open(os.path.join(folder, "log"), "a") as file:
         file.write(" ".join(arguments) + "\n")
 if os.path.exists(os.path.join(folder, "broken")):
     reply(error="Chrome not found. Run agent-browser install")
+if name == "eval":
+    # The script of a note ends with its arguments, and the one that clears the notes has none.
+    result = None
+    if rest[0].endswith(")") and "createElement" in rest[0]:
+        box, number = json.loads("[" + rest[0].rsplit("})(", 1)[1][:-1] + "]")
+        kept = [y for y in page["boxes"] if 0 <= y - page["scroll"] < 800]
+        page["boxes"].append(box["y"] + page["scroll"])
+        result = json.dumps({"selector": os.environ.get("FAKE_SELECTOR", "#it"), "page": page["history"][page["at"]], "kept": len(kept)})
+    else:
+        page["boxes"] = []
+    save()
+    reply({"result": result})
+if name in ("open", "reload", "back", "forward"):
+    page["boxes"] = []
 if name == "open":
     failed = "unreachable" in rest[0]
     page["history"] = page["history"][: page["at"] + 1] + ["chrome-error://chromewebdata/" if failed else rest[0]]

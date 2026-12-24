@@ -4,6 +4,7 @@ local blocks = require("abnormal.blocks")
 local browser = require("abnormal.browser")
 local changes = require("abnormal.changes")
 local history = require("abnormal.history")
+local page_notes = require("abnormal.page_notes")
 local palette = require("abnormal.palette")
 local permissions = require("abnormal.permissions")
 local prompt = require("abnormal.prompt")
@@ -37,6 +38,10 @@ function M.send_prompt()
     api.nvim_buf_set_lines(buf, 0, -1, false, {})
     view.follow(session)
     prompt.draw_hint(buf, session)
+    if #page_notes.pictures_in(text) > 0 then
+      -- The agent has them now, and they would be in the way when it looks at the page.
+      page_notes.clear()
+    end
   end
 end
 
@@ -363,6 +368,43 @@ function M.open_page()
       browser.open(address, folder)
     end
   end)
+end
+
+local function add_page_note(box, name)
+  local session = view.current
+  if not session or not agents.prompt_buffer(session) then
+    vim.notify("There is no session to write the note for")
+    return
+  end
+  vim.ui.input({ prompt = ("Note on %s: "):format(name) }, function(comment)
+    comment = vim.trim(comment or "")
+    if comment == "" then
+      return
+    end
+    page_notes.add(box, name, comment, function(note, heading, picture)
+      local buf = agents.prompt_buffer(session)
+      local written = buf and table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n") or ""
+      local has_picture = written:find(picture, 1, true) ~= nil
+      add_to_prompt(session, has_picture and note or heading .. "\n" .. note)
+    end)
+  end)
+end
+
+function M.annotate()
+  browser.pick_element(function()
+    return true
+  end, function(element)
+    add_page_note(element.box, ('%s "%s"'):format(element.role, element.name or ""))
+  end)
+end
+
+function M.annotate_area()
+  local area = browser.selected_area()
+  if area then
+    add_page_note(area, ("area of %dx%d pixels"):format(area.width, area.height))
+  else
+    vim.notify("Select an area of the page with Ctrl-v first")
+  end
 end
 
 -- Sidebar. Headings stand for the open session.

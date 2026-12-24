@@ -13,6 +13,12 @@ The first run failed in tmux. When a terminal is closed and another one attaches
 
 With `allow-passthrough off` the panel names the setting, and the chat and the prompt next to it work.
 
+### Notes with omp
+
+![A note on a button and one on an area](browser-notes.png)
+
+One note on a button and one on an area went to omp with the question what each box surrounds, and to click the button of note 1. omp named both from the screenshot, clicked the button on the shared page with the command from the prompt, and quoted the error message. The panel showed the error message too.
+
 ## The wireframe
 
 The browser panel of the wireframe (`wireframe-browser.lua`) on Linux with Neovim 0.12.6, Ghostty 1.4.0 on a headless display, agent-browser 0.45.1, tmux 3.8 and herdr 0.9.5. Keys were sent to Neovim over its socket and the screen was captured from the display.
