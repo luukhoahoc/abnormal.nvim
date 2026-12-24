@@ -113,7 +113,8 @@ terminals() {
   case $1 in
     server) ask '#vim.api.nvim_list_uis()' ;;
     tmux) tmux -L "$name" list-clients 2>/dev/null | wc -l ;;
-    herdr) pgrep -cP "$terminal_pid" || true ;;
+    # kitty also starts helpers of its own.
+    herdr) pgrep -cP "$terminal_pid" -f "herdr --session $name" || true ;;
   esac
 }
 
