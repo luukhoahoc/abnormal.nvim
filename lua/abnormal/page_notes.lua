@@ -19,23 +19,42 @@ local mark_script = [[((box, number) => {
     return other.isConnected && place.bottom > 0 && place.right > 0 && place.top < innerHeight && place.left < innerWidth;
   }).length;
 
-  let element = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) || document.body;
-  const covers = (place) => place.width >= box.width - 2 && place.height >= box.height - 2;
-  while (element.parentElement && !covers(element.getBoundingClientRect())) element = element.parentElement;
-
   const ownName = (node) => {
     const testId = node.getAttribute("data-testid"), name = node.getAttribute("name");
     if (testId) return "[data-testid=" + JSON.stringify(testId) + "]";
     if (node.id) return "#" + CSS.escape(node.id);
     return name ? node.localName + "[name=" + JSON.stringify(name) + "]" : "";
   };
-  const path = [];
-  for (let node = element; node; node = node.parentElement) {
-    const name = ownName(node);
-    const twins = node.parentElement ? [...node.parentElement.children].filter((other) => other.localName === node.localName) : [];
-    path.unshift(name || node.localName + (twins.length > 1 ? ":nth-of-type(" + (twins.indexOf(node) + 1) + ")" : ""));
-    if (name || node === document.body) break;
+  const selectorOf = (element) => {
+    const path = [];
+    for (let node = element; node; node = node.parentElement) {
+      const name = ownName(node);
+      const twins = [...node.parentNode.children].filter((other) => other.localName === node.localName);
+      path.unshift(name || node.localName + (twins.length > 1 ? ":nth-of-type(" + (twins.indexOf(node) + 1) + ")" : ""));
+      if (name || node.localName === "body") break;
+    }
+    return path.join(" > ");
+  };
+
+  const covers = (place) => place.width >= box.width - 2 && place.height >= box.height - 2;
+  const isPicked = (place) => covers(place) && place.width <= box.width + 2 && place.height <= box.height + 2;
+  let x = box.x + box.width / 2, y = box.y + box.height / 2, around = "";
+  let element = document.elementFromPoint(x, y) || document.body;
+  // The document only knows the outside of a frame and of an element with a shadow root.
+  while (!isPicked(element.getBoundingClientRect())) {
+    const frame = element.contentDocument, root = frame || element.shadowRoot;
+    if (!root) break;
+    if (frame) {
+      const place = element.getBoundingClientRect();
+      x -= place.left + element.clientLeft;
+      y -= place.top + element.clientTop;
+    }
+    const inner = root.elementFromPoint(x, y);
+    if (!inner || inner.getRootNode() !== root) break;
+    around = (frame ? " in the frame " : " in the shadow root of ") + selectorOf(element) + around;
+    element = inner;
   }
+  while (element.parentElement && !covers(element.getBoundingClientRect())) element = element.parentElement;
 
   const outline = document.createElement("div");
   outline.dataset.abnormalNote = number;
@@ -48,7 +67,7 @@ local mark_script = [[((box, number) => {
     + ";min-width:24px;padding:0 6px;font:700 15px/24px sans-serif;text-align:center;color:#fff;background:#e8590c;border-radius:4px";
   outline.append(label);
   document.documentElement.append(outline);
-  return JSON.stringify({ selector: path.join(" > "), page: location.href, kept });
+  return JSON.stringify({ selector: selectorOf(element) + around, page: location.href, kept });
 })]]
 local clear_script = [[document.querySelectorAll("[data-abnormal-note]").forEach((box) => box.remove())]]
 

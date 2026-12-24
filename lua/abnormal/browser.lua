@@ -27,6 +27,12 @@ local last_png
 local timer
 -- wanted: a refresh was asked for while another one was running.
 local refreshing, wanted = false, false
+-- The browser was started again, for example after a crash, and shows an empty page instead of M.url.
+local page_lost = false
+-- Commands that have not ended yet, by process number.
+local running = {}
+-- Neovim is about to exit.
+local closing = false
 
 function M.command()
   return ("AGENT_BROWSER_SOCKET_DIR=%s agent-browser --session %s"):format(vim.fn.shellescape(socket_folder), session)
@@ -38,8 +44,16 @@ end
 
 -- Calls done(data), or failed(message).
 local function run(arguments, done, failed)
+  if closing then
+    return
+  end
+  local process
   local command = vim.list_extend({ "agent-browser", "--session", session, "--json" }, arguments)
-  vim.system(command, { text = true, env = { AGENT_BROWSER_SOCKET_DIR = socket_folder } }, vim.schedule_wrap(function(result)
+  process = vim.system(command, { text = true, env = { AGENT_BROWSER_SOCKET_DIR = socket_folder } }, vim.schedule_wrap(function(result)
+    running[process.pid] = nil
+    if closing then
+      return
+    end
     local ok, reply = pcall(vim.json.decode, result.stdout, { luanil = { object = true } })
     if ok and reply.success then
       done(reply.data or {})
@@ -47,6 +61,7 @@ local function run(arguments, done, failed)
       (failed or report)(ok and reply.error or vim.trim(result.stderr .. result.stdout))
     end
   end))
+  running[process.pid] = process
 end
 
 local function window()
@@ -78,7 +93,11 @@ local function update_url()
   run({ "get", "url" }, function(data)
     -- Chromium shows its own page when it cannot reach the address. The address is more useful.
     local is_current = M.url ~= "" and not M.loading
-    if is_current and data.url and data.url ~= M.url and not vim.startswith(data.url, "chrome-error:") then
+    if is_current and data.url == "about:blank" and M.url ~= data.url then
+      page_lost = true
+      stop_refreshing()
+      M.show()
+    elseif is_current and data.url and data.url ~= M.url and not vim.startswith(data.url, "chrome-error:") then
       M.url = data.url
       M.on_change()
     end
@@ -188,6 +207,8 @@ function M.show()
     end)
   elseif not can_show_images then
     show_text({ "This terminal cannot show images.", "Use Ghostty or kitty.", "In tmux: set -g allow-passthrough on", "In herdr: kitty_graphics = true under [terminal]", "Then press r." })
+  elseif page_lost then
+    show_text({ "The browser has no page now. It may have stopped.", "Press r to load " .. M.url .. " again." })
   elseif M.url == "" then
     show_text({ "No page yet.", "Press o to open one, for example localhost:3000 or a file." })
   else
@@ -234,6 +255,7 @@ function M.open(text, folder)
     return
   end
   M.url = address_of(text, folder)
+  page_lost = false
   set_loading(true)
   run({ "open", M.url }, function(data)
     M.url = data.url or M.url
@@ -264,7 +286,9 @@ local function act(...)
 end
 
 function M.reload()
-  if grid then
+  if page_lost then
+    M.open(M.url)
+  elseif grid then
     act("reload")
   else
     can_show_images = nil
@@ -454,7 +478,13 @@ function M.setup(buf, on_change)
   api.nvim_create_autocmd({ "CursorMoved", "ModeChanged" }, { buffer = buf, callback = draw_selection })
 end
 
+-- Only for the end of Neovim. Nothing can be opened afterwards.
 function M.close()
+  closing = true
+  -- A command that is still on its way would start the browser again after it was closed.
+  for _, process in pairs(running) do
+    process:wait(3000)
+  end
   if M.url ~= "" then
     -- A late screenshot would start the browser again.
     M.url = ""

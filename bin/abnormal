@@ -62,7 +62,8 @@ until with_server "" 2>/dev/null; do
   fi
   sleep 0.1
 done
-if ! with_server "vim.rpcrequest(channel, 'nvim_cmd', { cmd = 'Abnormal' }, vim.empty_dict())"; then
+# "open" also when another terminal has just done the same, because the bare command would close it again.
+if ! with_server "vim.rpcrequest(channel, 'nvim_cmd', { cmd = 'Abnormal', args = { 'open' } }, vim.empty_dict())"; then
   echo "abnormal: could not open the workspace" >&2
   with_server "vim.rpcnotify(channel, 'nvim_command', 'qall!') vim.rpcrequest(channel, 'nvim_get_mode')" 2>/dev/null || true
   exit 1

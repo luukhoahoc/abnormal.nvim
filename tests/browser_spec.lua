@@ -288,6 +288,19 @@ t.wait(function()
   return #images > count
 end, "the new terminal gets the page")
 
+-- A browser that crashed starts again with an empty page. The address is kept.
+settle()
+vim.fn.delete(folder .. "/page.json")
+wait_for_text("The browser has no page now")
+t.equal(browser.url, "http://localhost:3000")
+press_in_browser("r")
+wait_for_page("history", { "about:blank", "http://localhost:3000" })
+t.equal(#panel_lines(), api.nvim_win_get_height(window("browser")) - 1)
+
+-- Neovim may end while a page is still opening.
+vim.fn.writefile({}, folder .. "/slow")
+settle()
+browser.open("localhost:4000", main)
 browser.close()
 t.equal(log()[#log()], "close")
 vim.wait(700)

@@ -5,11 +5,15 @@ import fcntl
 import json
 import os
 import sys
+import time
 
 folder = os.environ["FAKE_BROWSER"]
 page_file = os.path.join(folder, "page.json")
 arguments = [argument for argument in sys.argv[3:] if argument != "--json"]
+name, rest = arguments[0], arguments[1:]
 page = {"history": ["about:blank"], "at": 0, "scroll": 0, "text": "", "done": [], "boxes": []}
+if name == "open" and os.path.exists(os.path.join(folder, "slow")):
+    time.sleep(0.5)
 # Commands can overlap. The real one hands them to a single process, so here they take turns too.
 lock = open(os.path.join(folder, "lock"), "w")
 fcntl.flock(lock, fcntl.LOCK_EX)
@@ -35,7 +39,6 @@ def save():
     os.replace(page_file + ".new", page_file)
 
 
-name, rest = arguments[0], arguments[1:]
 if name not in ("screenshot", "get", "eval"):
     with open(os.path.join(folder, "log"), "a") as file:
         file.write(" ".join(arguments) + "\n")
