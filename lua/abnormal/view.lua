@@ -708,7 +708,7 @@ local function set_autocommands()
   on("UILeave", browser.terminal_gone)
   -- tmux drops new images while another window is in front.
   on("FocusGained", function()
-    browser.refresh(true)
+    browser.redraw()
   end)
   on("VimLeavePre", function()
     herdr.release()

@@ -1,13 +1,16 @@
--- The browser panel. agent-browser drives a hidden Chromium, and the panel shows screenshots of it.
+-- The browser panel. agent-browser drives a hidden Chromium, and the panel shows what Chromium draws.
 -- Agents can use the same page with the command from M.command().
 local graphics = require("abnormal.graphics")
+local screencast = require("abnormal.screencast")
 local windows = require("abnormal.windows")
 
 local api = vim.api
 -- url is the page on screen, or "" before the first one. on_change is called when the bar above the panel is out of date.
 local M = { url = "", loading = false, on_change = function() end }
 
-local poll_delay = 500
+local follow_delay = 500
+-- A page that has not changed for this long gets a sharp picture on screens with many pixels.
+local still_delay = 200
 local hint_namespace = api.nvim_create_namespace("abnormal_browser_hints")
 local area_namespace = api.nvim_create_namespace("abnormal_browser_area")
 local hint_keys = "asdfghjklqwertyuiopzxcvbnm"
@@ -23,10 +26,12 @@ local screenshot = vim.fn.tempname() .. ".png"
 local can_show_images
 -- Size of the image in cells, and of one cell in CSS pixels. nil while the panel shows text.
 local grid
-local last_png
-local timer
--- wanted: a refresh was asked for while another one was running.
-local refreshing, wanted = false, false
+-- The last one from Chromium, and the one on screen. Both are PNG in base64.
+local live_picture, shown_picture
+-- The connection to Chromium, and the page it belongs to.
+local cast, cast_page
+local follow_timer, still_timer
+local following = false
 -- The browser was started again, for example after a crash, and shows an empty page instead of M.url.
 local page_lost = false
 -- Commands that have not ended yet, by process number.
@@ -74,7 +79,7 @@ end
 
 local function show_text(lines)
   graphics.clear(buffer)
-  grid, last_png = nil, nil
+  grid = nil
   vim.bo[buffer].modifiable = true
   api.nvim_buf_set_lines(buffer, 0, -1, false, vim.list_extend({ "" }, vim.tbl_map(function(line)
     return "  " .. line
@@ -85,57 +90,102 @@ local function show_text(lines)
   end
 end
 
-local function stop_refreshing()
-  if timer then
-    timer:close()
-    timer = nil
+local function disconnect()
+  if cast then
+    cast:close()
+    cast, cast_page = nil, nil
   end
 end
 
--- Following a link, or an agent, can lead to another page.
-local function update_url()
-  run({ "get", "url" }, function(data)
-    -- Chromium shows its own page when it cannot reach the address. The address is more useful.
-    local is_current = M.url ~= "" and not M.loading
-    if is_current and data.url == "about:blank" and M.url ~= data.url then
-      page_lost = true
-      stop_refreshing()
-      M.show()
-    elseif is_current and data.url and data.url ~= M.url and not vim.startswith(data.url, "chrome-error:") then
-      M.url = data.url
-      M.on_change()
+local function stop_following()
+  disconnect()
+  if follow_timer then
+    follow_timer:close()
+    follow_timer = nil
+  end
+end
+
+-- Draws the page again, for example because the terminal has lost the image.
+function M.redraw()
+  if shown_picture and grid and can_show_images and window() then
+    graphics.draw(buffer, shown_picture, grid.columns, grid.rows)
+  end
+end
+
+-- Live pictures have one pixel for each CSS pixel, however many the screen has. A screenshot has them all.
+local function sharpen()
+  local picture = live_picture
+  run({ "screenshot", screenshot }, function()
+    if picture == live_picture then
+      shown_picture = vim.base64.encode(vim.fn.readblob(screenshot))
+      M.redraw()
     end
+  end, function() end)
+end
+
+local function receive(picture)
+  -- Taking a screenshot makes Chromium send the same picture once more.
+  if picture == live_picture then
+    return
+  end
+  live_picture, shown_picture = picture, picture
+  M.redraw()
+  if grid and grid.scale > 1 then
+    still_timer = still_timer or vim.uv.new_timer()
+    still_timer:start(still_delay, 0, vim.schedule_wrap(sharpen))
+  end
+end
+
+local function connect(page, done)
+  run({ "get", "cdp-url" }, function(data)
+    disconnect()
+    if window() then
+      local address = data.cdpUrl:gsub("/devtools/browser/.*", "/devtools/page/" .. page)
+      local connection
+      connection = screencast.start(address, receive, function()
+        if cast == connection then
+          cast, cast_page = nil, nil
+        end
+      end)
+      cast, cast_page = connection, page
+    end
+    done()
+  end, function(problem)
+    stop_following()
+    report(problem .. ". Press r to load the page again")
+    done()
   end)
 end
 
--- Draws the page when it looks different. force draws it anyway.
-function M.refresh(force)
-  if not grid or not can_show_images or not window() then
-    return
-  elseif refreshing then
-    wanted = wanted or force
-    return
-  end
-  refreshing = true
-  run({ "screenshot", screenshot }, function()
-    refreshing = false
-    local png = vim.fn.readblob(screenshot)
-    if grid and window() and (force or png ~= last_png) then
-      last_png = png
-      graphics.draw(buffer, png, grid.columns, grid.rows)
-      update_url()
+-- Shows the page that agent-browser uses now. A link, or an agent, can lead to another page or to a new tab.
+local function follow(done)
+  run({ "tab", "list" }, function(data)
+    local tab = vim.iter(data.tabs):find(function(tab)
+      return tab.active
+    end)
+    -- Chromium shows its own page when it cannot reach the address. The address is more useful.
+    local is_current = M.url ~= "" and not M.loading
+    if is_current and tab and tab.url == "about:blank" and M.url ~= tab.url then
+      page_lost = true
+      stop_following()
+      live_picture, shown_picture = nil, nil
+      M.show()
+    elseif is_current and tab and tab.url ~= M.url and not vim.startswith(tab.url, "chrome-error:") then
+      M.url = tab.url
+      M.on_change()
     end
-    if wanted then
-      wanted = false
-      M.refresh(true)
+    if tab and not page_lost and (not cast or cast_page ~= tab.targetId) then
+      connect(tab.targetId, done)
+    else
+      done()
     end
   end, function(problem)
-    refreshing, wanted = false, false
-    stop_refreshing()
+    stop_following()
     -- The browser may have been closed on purpose.
     if M.url ~= "" then
       report(problem .. ". Press r to load the page again")
     end
+    done()
   end)
 end
 
@@ -161,37 +211,48 @@ local function watch_tmux()
   end))
 end
 
-local function start_refreshing()
-  if not timer then
-    timer = vim.uv.new_timer()
-    timer:start(poll_delay, poll_delay, vim.schedule_wrap(function()
-      if window() then
-        watch_tmux()
-        M.refresh(false)
-      end
-    end))
+local function follow_once()
+  if not window() then
+    disconnect()
+    return
+  end
+  watch_tmux()
+  if grid and can_show_images and not following then
+    following = true
+    follow(function()
+      following = false
+    end)
   end
 end
 
--- Gives the page the size of the panel, one image cell per screen cell. again: also when the size is the same.
-local function fit(again)
+local function start_following()
+  if not follow_timer then
+    follow_timer = vim.uv.new_timer()
+    follow_timer:start(0, follow_delay, vim.schedule_wrap(follow_once))
+  end
+end
+
+-- Gives the page the size of the panel, one image cell per screen cell. Calls done() when the page has it.
+local function fit(done)
   local win = window()
   local columns = math.min(api.nvim_win_get_width(win), graphics.max_cells)
   -- The bar takes one line.
   local rows = math.min(api.nvim_win_get_height(win) - 1, graphics.max_cells)
-  if rows < 1 or not again and grid and grid.columns == columns and grid.rows == rows then
+  if rows < 1 or grid and grid.columns == columns and grid.rows == rows then
+    done()
     return
   end
   local width, height = graphics.cell_size()
   -- Screens with many pixels get a page of normal size with more detail.
   local scale = math.max(1, math.floor(width / 9 + 0.5))
-  grid = { columns = columns, rows = rows, width = width / scale, height = height / scale }
+  grid = { columns = columns, rows = rows, width = width / scale, height = height / scale, scale = scale }
   api.nvim_buf_clear_namespace(buffer, hint_namespace, 0, -1)
   graphics.fill(buffer, columns, rows)
+  M.redraw()
   local viewport = { math.floor(columns * grid.width), math.floor(rows * grid.height), scale }
-  run(vim.list_extend({ "set", "viewport" }, vim.tbl_map(tostring, viewport)), function()
-    M.refresh(true)
-    start_refreshing()
+  run(vim.list_extend({ "set", "viewport" }, vim.tbl_map(tostring, viewport)), done, function(problem)
+    report(problem)
+    done()
   end)
 end
 
@@ -216,7 +277,7 @@ function M.show()
   elseif M.url == "" then
     show_text({ "No page yet.", "Press o to open one, for example localhost:3000 or a file." })
   else
-    fit(false)
+    fit(start_following)
   end
 end
 
@@ -229,6 +290,7 @@ end
 
 function M.terminal_gone()
   can_show_images = nil
+  disconnect()
 end
 
 local function address_of(text, folder)
@@ -252,6 +314,24 @@ local function set_loading(loading)
   M.on_change()
 end
 
+local function load_page()
+  run({ "open", M.url }, function(data)
+    M.url = data.url or M.url
+    set_loading(false)
+    M.show()
+  end, function(problem)
+    set_loading(false)
+    report(problem)
+    -- Chromium has a page about addresses it cannot reach. For any other problem there is nothing to show.
+    if vim.startswith(problem, "Navigation failed") then
+      M.show()
+    else
+      M.url = ""
+      show_text(vim.list_extend({ "The browser did not start." }, vim.split(problem, "\n")))
+    end
+  end)
+end
+
 -- text is an address, a port of this computer, or a file in the folder.
 function M.open(text, folder)
   if can_show_images == false or vim.fn.executable("agent-browser") == 0 then
@@ -261,31 +341,26 @@ function M.open(text, folder)
   M.url = address_of(text, folder)
   page_lost = false
   set_loading(true)
-  run({ "open", M.url }, function(data)
-    M.url = data.url or M.url
-    set_loading(false)
-    grid = nil
-    M.show()
-  end, function(problem)
-    set_loading(false)
-    report(problem)
-    -- Chromium has a page about addresses it cannot reach. For any other problem there is nothing to show.
-    if vim.startswith(problem, "Navigation failed") then
-      grid = nil
-      M.show()
-    else
-      M.url = ""
-      show_text(vim.list_extend({ "The browser did not start." }, vim.split(problem, "\n")))
+  if cast or not can_show_images or not window() then
+    load_page()
+    return
+  end
+  -- Opening ends when the page has loaded completely. With an empty page first, the panel shows it while it loads.
+  run({ "open" }, function()
+    if not window() then
+      load_page()
+      return
     end
-  end)
+    grid = nil
+    fit(function()
+      follow(load_page)
+    end)
+  end, load_page)
 end
 
 local function act(...)
   if grid then
-    run({ ... }, function()
-      M.refresh(true)
-      start_refreshing()
-    end)
+    run({ ... }, start_following)
   end
 end
 
@@ -301,7 +376,25 @@ function M.reload()
 end
 
 function M.back()
-  act("back")
+  if not grid then
+    return
+  end
+  local function fail(problem)
+    set_loading(false)
+    report(problem)
+  end
+  set_loading(true)
+  run({ "back" }, function(data)
+    if data.url ~= "about:blank" then
+      set_loading(false)
+      return
+    end
+    -- Chromium starts with an empty page, which is no use to anyone.
+    run({ "forward" }, function()
+      set_loading(false)
+      vim.notify("This is the first page")
+    end, fail)
+  end, fail)
 end
 
 function M.forward()
@@ -396,9 +489,7 @@ function M.use_element()
       if not value then
         return
       end
-      run({ "fill", ref, value }, function()
-        M.refresh(true)
-      end, function(problem)
+      run({ "fill", ref, value }, start_following, function(problem)
         -- A list of choices has the same role as a field with suggestions.
         if element.role == "combobox" then
           act("select", ref, value)
@@ -459,10 +550,9 @@ function M.selected_area()
   }
 end
 
--- Runs JavaScript in the page and shows what it changed.
+-- Runs JavaScript in the page.
 function M.evaluate(script, done)
   run({ "eval", script }, function(data)
-    M.refresh(true)
     done(data.result)
   end)
 end
@@ -495,7 +585,7 @@ function M.close()
   if M.url ~= "" and vim.fn.executable("agent-browser") == 1 then
     -- A late screenshot would start the browser again.
     M.url = ""
-    stop_refreshing()
+    stop_following()
     graphics.clear(buffer)
     local closed = false
     vim.system({ "agent-browser", "--session", session, "close" }, { env = { AGENT_BROWSER_SOCKET_DIR = socket_folder } }, function()

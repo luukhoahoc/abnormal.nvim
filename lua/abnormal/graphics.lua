@@ -131,16 +131,16 @@ function M.fill(buf, columns, rows)
   vim.bo[buf].modifiable = false
 end
 
+-- png is in base64.
 function M.draw(buf, png, columns, rows)
   local previous = current
   -- A new number every time makes Neovim draw the cells again, so an old image never stays on screen.
   frame = (frame + 1) % 16
   current = first_id + frame
-  local data = vim.base64.encode(png)
   local header = ("a=T,U=1,f=100,t=d,q=2,i=%d,c=%d,r=%d,"):format(current, columns, rows)
-  for from = 1, #data, 4096 do
-    local more = from + 4096 <= #data and 1 or 0
-    send(("\27_G%sm=%d;%s\27\\"):format(from == 1 and header or "", more, data:sub(from, from + 4095)))
+  for from = 1, #png, 4096 do
+    local more = from + 4096 <= #png and 1 or 0
+    send(("\27_G%sm=%d;%s\27\\"):format(from == 1 and header or "", more, png:sub(from, from + 4095)))
   end
   local highlight = "AbImage" .. frame
   api.nvim_set_hl(0, highlight, { fg = current })

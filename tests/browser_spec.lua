@@ -113,9 +113,9 @@ local function open(address)
   end, address .. " opens")
 end
 
--- Images arrive after commands, and may lead to one more look at the address.
+-- Until everything that is on its way has arrived.
 local function settle()
-  vim.wait(1200)
+  vim.wait(700)
 end
 
 -- Uses the page the way an agent does.
@@ -158,8 +158,16 @@ t.wait(function()
 end, "the page is drawn")
 t.equal(browser.url, "file://" .. main .. "/notes.txt")
 local width, height = api.nvim_win_get_width(window("browser")), api.nvim_win_get_height(window("browser")) - 1
-t.equal(log(), { "open " .. browser.url, ("set viewport %d %d 1"):format(width * 10, height * 20) })
+t.equal(log(), { "open", ("set viewport %d %d 1"):format(width * 10, height * 20), "open " .. browser.url })
 t.equal({ #panel_lines(), vim.fn.strdisplaywidth(panel_lines()[1]) }, { height, width })
+
+-- There is nothing before the first page.
+press_in_browser("H")
+t.wait(function()
+  return messages[#messages] == "This is the first page"
+end, "going back stops at the first page")
+settle()
+t.equal({ browser.url, #panel_lines() }, { "file://" .. main .. "/notes.txt", height })
 
 local addresses = {
   { "3000", "http://localhost:3000" },
@@ -223,7 +231,7 @@ end, "and the one after it")
 press_in_browser("y")
 t.equal(vim.fn.getreg('"'), browser.command())
 
--- A page that changes by itself, or that an agent changes, is on screen within a second.
+-- A page that changes by itself, or that an agent changes, is on screen at once.
 settle()
 local count = #images
 settle()
@@ -231,7 +239,28 @@ t.equal(#images, count, "a page that stays the same is not sent again")
 as_agent("fill @e2 changed")
 local started = vim.uv.now()
 wait_for_page("text", "changed")
-assert(vim.uv.now() - started < 1000, "it took " .. vim.uv.now() - started .. " ms")
+assert(vim.uv.now() - started < 300, "it took " .. vim.uv.now() - started .. " ms")
+local long_text = ("long "):rep(20000)
+vim.system({ folder .. "/bin/agent-browser", "--session", "any", "fill", "@e2", long_text }):wait()
+wait_for_page("text", long_text)
+
+-- A page is on screen while it is still loading.
+vim.fn.writefile({}, folder .. "/loading")
+input = "localhost:3000/slow"
+press_in_browser("o")
+t.wait(function()
+  return vim.list_contains(images[#images].history, "http://localhost:3000/slow")
+end, "the page is drawn before it has loaded")
+assert(browser.loading)
+vim.fn.delete(folder .. "/loading")
+t.wait(function()
+  return not browser.loading
+end, "the page has loaded")
+
+-- An agent can open another tab.
+as_agent("tab new http://localhost:3000/tab")
+wait_for_page("tab", "two")
+t.equal(browser.url, "http://localhost:3000/tab")
 
 -- An address that cannot be reached is named, and the panel goes on.
 open("unreachable.test")
