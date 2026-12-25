@@ -38,7 +38,7 @@ M.global = {
   { id = "session", key = "a", text = "New session in this worktree", run = call(workspace, "new_session_here") },
   { id = "agent", key = "A", text = "New session with another agent", run = call(workspace, "choose_agent") },
   { id = "permissions", key = "m", text = "Permissions: own rules, asks first, full access", run = call(workspace, "next_permission") },
-  { id = "worktree", key = "g", text = "New worktree with a session", run = call(workspace, "new_worktree") },
+  { id = "worktree", key = "g", text = "New session on another branch, in its own worktree", run = call(workspace, "choose_branch") },
   { id = "stop", key = "x", text = "Stop the agent", run = call(workspace, "stop_agent") },
   { id = "sessions", key = "s", text = "Sessions panel", run = call(view, "toggle_panel", "sessions") },
   { id = "chat", key = "c", text = "Chat", run = call(view, "go_to", "chat") },
@@ -64,7 +64,7 @@ M.panels = {
   sessions = {
     { key = "<CR>", text = "Open the session", hint = "open", run = call(workspace, "open_under_cursor") },
     { key = "n", text = "New session in the worktree under the cursor", hint = "new", run = call(workspace, "new_session_under_cursor") },
-    { key = "w", text = "New worktree from the one under the cursor", hint = "worktree", run = call(workspace, "new_worktree_under_cursor") },
+    { key = "w", text = "New session on another branch of this project", hint = "branch", run = call(workspace, "choose_branch_under_cursor") },
     { key = "s", text = "Group by state or by project", hint = "group", run = call(workspace, "toggle_grouping") },
     { key = "x", text = "Close the session", hint = "close", run = call(workspace, "close_under_cursor") },
     { key = "D", text = "Delete the worktree", hint = "delete worktree", run = call(workspace, "delete_worktree_under_cursor") },

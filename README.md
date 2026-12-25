@@ -47,11 +47,13 @@ The keys that start with `Space` work in ABNORMAL mode, the name of Normal mode 
 | `Space jn` | Go to the next session that needs you |
 | `Enter`, `Ctrl-j` | Send the prompt, start a new line |
 | `1` `2` `3` | Answer the agent |
-| `Space ja`, `Space jg` | New session here, new session in a new git worktree |
+| `Space ja`, `Space jg` | New session here, new session on another branch |
 | `Space jq` | Leave the terminal while agents go on |
 | `g?` | Every key |
 
 `Space` stands for your leader key. A key you have already mapped stays yours, and the action is still there as a command, for example `:Abnormal zoom`. In the sessions panel, `s` groups by project, `x` closes a session and `D` deletes its worktree. Git refuses that while the worktree has uncommitted changes.
+
+`Space jg` lists your branches, the newest first, with those of remotes as of your last `git fetch`. A branch that is checked out somewhere gets its session there. Any other one gets its own folder next to the project, and `worktree_path` in the options changes where. Type a name that does not exist to create a branch, then pick what it starts from. Files that git ignores, such as `.env` and `node_modules`, are not copied.
 
 ## Closing the terminal
 

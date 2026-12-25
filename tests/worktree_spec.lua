@@ -34,38 +34,89 @@ local function press_in_sidebar(key)
   api.nvim_feedkeys(key, "xt", false)
 end
 
-local function create(branch)
-  vim.ui.input = function(_, callback)
-    callback(branch)
-  end
+-- Types into the list that is open and takes the first match.
+local function choose(query)
+  t.wait(function()
+    return vim.bo.filetype == "abnormal-palette-input"
+  end, "the list opens")
+  api.nvim_buf_set_lines(0, 0, -1, false, { query })
+  vim.cmd("doautocmd TextChanged")
+  api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+  t.wait(function()
+    return vim.bo.filetype ~= "abnormal-palette-input" or api.nvim_buf_get_lines(0, 0, 1, false)[1] == ""
+  end, "the list closes")
+end
+
+local function choose_branch(query)
   press_in_sidebar("w")
+  choose(query)
+end
+
+local function wait_for_session(count, message)
+  t.wait(function()
+    return #store.sessions == count and store.sessions[count].state == "idle"
+  end, message)
+  vim.cmd.stopinsert()
+  return store.sessions[count]
 end
 
 -- A new branch and its folder, with a session in it.
-create("feature/login")
-t.wait(function()
-  return #store.sessions == 2
-end, "a session starts in the new worktree")
+choose_branch("feature/login")
+choose("")
+local session = wait_for_session(2, "a session starts in the new worktree")
 local path = main .. "-feature-login"
-local session = store.sessions[2]
 t.equal({ session.cwd, session.branch, session.root }, { path, "feature/login", main })
 t.equal(vim.fn.readfile(path .. "/notes.txt"), { "one", "two" })
-t.wait(function()
-  return session.state == "idle"
-end, "the session opens")
 
--- A branch that exists is checked out. One that is checked out elsewhere is refused.
+-- A branch that exists is checked out. One that a worktree has already gets its session there.
 t.git(main, "branch", "waiting")
-create("waiting")
+choose_branch("waiting")
+t.equal(wait_for_session(3, "an existing branch works too").branch, "waiting")
+choose_branch("other")
+t.equal(wait_for_session(4, "a session starts in the worktree that is there").cwd, other)
+
+-- A branch of a remote gets a local one that pushes to it. A new one that starts there does not.
+local remote = vim.fn.tempname()
+t.git(main, "clone", "-q", "--bare", main, remote)
+t.git(main, "remote", "add", "origin", remote)
+t.git(remote, "branch", "shared")
+t.git(main, "fetch", "-q")
+t.git(main, "remote", "set-head", "origin", "waiting")
+choose_branch("shared")
+session = wait_for_session(5, "a branch of a remote works too")
+t.equal(session.branch, "shared")
+t.equal(t.git(session.cwd, "rev-parse", "--abbrev-ref", "@{upstream}"), "origin/shared")
+workspace.delete_worktree({ root = main, path = session.cwd })
+wait_for_notice("Deleted " .. session.cwd)
+t.git(main, "branch", "-D", "shared")
+
+local found
+worktree.branches(main, function(branches)
+  found = vim.tbl_map(function(branch)
+    return (branch.remote or "") .. ":" .. branch.name
+  end, branches)
+end)
 t.wait(function()
-  return #store.sessions == 3
-end, "an existing branch works too")
-t.equal(store.sessions[3].branch, "waiting")
-create("other")
-wait_for_notice("already")
-create("not a branch")
+  return found ~= nil
+end, "the branches are read")
+table.sort(found)
+t.equal(found, { ":feature/login", ":main", ":other", ":waiting", "origin:shared" })
+
+t.git(other, "commit", "-q", "--allow-empty", "-m", "only on other")
+choose_branch("from-other")
+choose("other")
+session = wait_for_session(5, "a new branch can start from another one")
+t.equal(t.git(session.cwd, "rev-parse", "HEAD"), t.git(other, "rev-parse", "HEAD"))
+choose_branch("from-remote")
+choose("origin/shared")
+session = wait_for_session(6, "a new branch can start from a remote")
+t.equal(t.git(main, "for-each-ref", "--format=%(upstream)", "refs/heads/from-remote"), "")
+
+choose_branch("not a branch")
+choose("")
 wait_for_notice("not a valid branch name")
-t.equal(#store.sessions, 3)
+t.equal(#store.sessions, 6)
+session = store.sessions[2]
 
 -- Nothing is deleted while there is something to lose.
 local place = { root = main, path = path }
@@ -81,7 +132,7 @@ notices = {}
 workspace.delete_worktree(place)
 wait_for_notice("The worktree stays.")
 t.equal(vim.fn.readfile(path .. "/notes.txt"), { "changed" })
-t.equal(#store.sessions, 3, "its session stays too")
+t.equal(#store.sessions, 6, "its session stays too")
 t.git(path, "checkout", "-q", ".")
 
 vim.cmd("tabnew " .. path .. "/notes.txt")
@@ -106,9 +157,9 @@ end, "the agent stops")
 workspace.delete_worktree(place)
 wait_for_notice("Deleted " .. path)
 t.equal(vim.uv.fs_stat(path), nil)
-t.equal(#store.sessions, 2)
+t.equal(#store.sessions, 5)
 t.git(main, "show-ref", "--verify", "--quiet", "refs/heads/feature/login")
 assert(vim.uv.fs_stat(other))
 t.wait(function()
-  return #worktree.known[main] == 3
+  return #worktree.known[main] == 5
 end, "the list of worktrees is updated")

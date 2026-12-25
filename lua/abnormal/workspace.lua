@@ -76,24 +76,87 @@ function M.close_session(session)
   end
 end
 
+local function add_worktree(place, branch, options)
+  vim.notify("Creating a worktree for " .. branch)
+  worktree.add(place.root, place.path, branch, options, function(path, failure)
+    if path then
+      M.new_session({ cwd = path })
+    else
+      vim.notify(failure, vim.log.levels.ERROR)
+    end
+  end)
+end
+
+-- Asks what a new branch starts from. The branch that is checked out in place comes first.
+local function choose_start(place, name, branches)
+  local current = { text = "What is checked out here", detail = "current" }
+  local items = {}
+  for _, branch in ipairs(branches) do
+    if branch.path == place.path then
+      current.text = branch.name
+    else
+      items[#items + 1] = {
+        text = branch.remote and branch.remote .. "/" .. branch.name or branch.name,
+        detail = branch.age,
+        run = function()
+          add_worktree(place, name, { start = branch.ref })
+        end,
+      }
+    end
+  end
+  current.run = function()
+    add_worktree(place, name, { start = "HEAD" })
+  end
+  table.insert(items, 1, current)
+  palette.pick(("Start %s from"):format(name), items)
+end
+
+-- Starts a session on a branch, in the worktree that has it or in a new one.
 -- place: root and path. Without it, the worktree of the open session.
-function M.new_worktree(place)
+function M.choose_branch(place)
   place = place or current_place()
   if not place.root then
-    vim.notify("This folder is not a git repository, so it cannot have worktrees")
+    vim.notify("This folder is not a git repository, so it has no branches")
     return
   end
-  vim.ui.input({ prompt = "Branch for the new worktree: " }, function(branch)
-    branch = vim.trim(branch or "")
-    if branch == "" then
+  worktree.branches(place.root, function(branches, failure)
+    if failure then
+      vim.notify(failure, vim.log.levels.ERROR)
       return
     end
-    worktree.add(place.root, place.path, branch, function(path, failure)
-      if not path then
-        vim.notify(failure, vim.log.levels.ERROR)
+    local names = {}
+    local items = vim.tbl_map(function(branch)
+      names[branch.name] = true
+      local where = branch.path and "open in " .. vim.fs.basename(branch.path)
+        or branch.remote and "from " .. branch.remote
+        or ""
+      return {
+        text = branch.name,
+        -- Only the name, or a new name could match the age of another branch.
+        search = branch.name,
+        detail = where .. "  " .. branch.age,
+        run = function()
+          if branch.path then
+            M.new_session({ cwd = branch.path })
+          else
+            add_worktree(place, branch.name, { track = branch.remote and branch.ref })
+          end
+        end,
+      }
+    end, branches)
+    palette.pick("Session on a branch, or type a new name", items, function(name)
+      if names[name] then
         return
       end
-      M.new_session({ cwd = path })
+      return {
+        icon = "+",
+        highlight = "AbGreen",
+        text = name,
+        detail = "new branch",
+        run = function()
+          choose_start(place, name, branches)
+        end,
+      }
     end)
   end)
 end
@@ -426,8 +489,8 @@ function M.new_session_under_cursor()
   M.new_session({ cwd = place_under_cursor().path })
 end
 
-function M.new_worktree_under_cursor()
-  M.new_worktree(place_under_cursor())
+function M.choose_branch_under_cursor()
+  M.choose_branch(place_under_cursor())
 end
 
 function M.close_under_cursor()

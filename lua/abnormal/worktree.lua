@@ -45,15 +45,51 @@ function M.refresh(root, callback)
   end)
 end
 
--- Creates the branch when it does not exist yet, from what is checked out in folder.
+-- Local branches, and those of remotes that have no local branch yet. The newest commit comes first.
+-- callback({ { name, ref, age, remote, path }, ... }, failure): path is the worktree that has the branch checked out.
+function M.branches(root, callback)
+  local fields = { "refname", "committerdate:relative", "symref", "worktreepath" }
+  local format = "--format=%(" .. table.concat(fields, ")%09%(") .. ")"
+  git(root, { "for-each-ref", "--sort=-committerdate", format, "refs/heads", "refs/remotes" }, function(ok, output)
+    if not ok then
+      callback({}, output)
+      return
+    end
+    local branches, is_local = {}, {}
+    for line in vim.gsplit(output, "\n", { plain = true, trimempty = true }) do
+      local ref, age, target, path = unpack(vim.split(line, "\t", { plain = true }))
+      local remote, name = ref:match("^refs/remotes/([^/]+)/(.+)$")
+      if not remote then
+        name = ref:gsub("^refs/heads/", "")
+        is_local[name] = true
+      end
+      -- The folder can be gone, and a bare repository is no place to work in.
+      local has_files = path ~= "" and vim.uv.fs_stat(path .. "/.git")
+      -- origin/HEAD is another name for a branch that is listed anyway.
+      if not remote or target == "" then
+        branches[#branches + 1] = { name = name, ref = ref, age = age, remote = remote, path = has_files and path or nil }
+      end
+    end
+    callback(vim.tbl_filter(function(branch)
+      return not branch.remote or not is_local[branch.name]
+    end, branches))
+  end)
+end
+
+-- Checks out a branch in a new folder.
+-- options: track creates the branch from this branch of a remote, start creates it from this commit or branch.
 -- callback(path, failure): one of them is nil.
-function M.add(root, folder, branch, callback)
+function M.add(root, folder, branch, options, callback)
   local path = config.options.worktree_path(root, branch)
-  git(folder, { "show-ref", "--verify", "--quiet", "refs/heads/" .. branch }, function(exists)
-    local arguments = exists and { "worktree", "add", path, branch } or { "worktree", "add", "-b", branch, path }
-    git(folder, arguments, function(ok, output)
-      callback(ok and path or nil, not ok and output or nil)
-    end)
+  local arguments = { "worktree", "add", path, branch }
+  if options.track then
+    arguments = { "worktree", "add", "--track", "-b", branch, path, options.track }
+  elseif options.start then
+    -- Without --no-track, a branch that starts from origin/main would push to it.
+    arguments = { "worktree", "add", "--no-track", "-b", branch, path, options.start }
+  end
+  git(folder, arguments, function(ok, output)
+    callback(ok and path or nil, not ok and output or nil)
   end)
 end
 

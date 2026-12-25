@@ -1,4 +1,4 @@
--- Two floating windows: the palette with sessions and actions, and the list of keys.
+-- Floating windows: a list to pick from, used by the palette with sessions and actions, and the list of keys.
 local actions = require("abnormal.actions")
 local blocks = require("abnormal.blocks")
 local rows = require("abnormal.rows")
@@ -44,7 +44,6 @@ local function collect(open_session, go_to)
     local text = actions.text(action)
     if text and action.id ~= "palette" then
       items[#items + 1] = {
-        icon = " ",
         text = text,
         detail = actions.label(action),
         run = function()
@@ -57,7 +56,6 @@ local function collect(open_session, go_to)
     for _, action in ipairs(actions.panels[panel]) do
       if action.run then
         items[#items + 1] = {
-          icon = " ",
           text = action.text,
           detail = panel .. "  " .. action.key,
           run = function()
@@ -68,14 +66,15 @@ local function collect(open_session, go_to)
       end
     end
   end
-  for _, item in ipairs(items) do
-    item.search = item.text .. " " .. item.detail
-  end
   return items
 end
 
-function M.open(open_session, go_to)
-  local items = collect(open_session, go_to)
+-- Shows items to pick from: { text, detail, run }, with an optional icon, highlight and text to search in.
+-- typed(query) may return one more item for what the user has typed.
+function M.pick(title, items, typed)
+  for _, item in ipairs(items) do
+    item.search = item.search or item.text .. " " .. item.detail
+  end
   local shown = items
   local width = math.min(76, vim.o.columns - 4)
   local top = math.max(0, math.floor((vim.o.lines - max_rows - 6) / 3))
@@ -83,7 +82,7 @@ function M.open(open_session, go_to)
   vim.bo[input].modifiable = true
   vim.b[input].completion = false
   local list_win = float(list, false, { row = top + 3, width = width, height = max_rows, focusable = false, border = no_top })
-  local input_win = float(input, true, { row = top, width = width, height = 1, title = " Go to " })
+  local input_win = float(input, true, { row = top, width = width, height = 1, title = " " .. title .. " " })
   api.nvim_set_option_value("statuscolumn", " ", { scope = "local", win = input_win })
   api.nvim_set_option_value("cursorline", true, { scope = "local", win = list_win })
   api.nvim_set_option_value("wrap", false, { scope = "local", win = list_win })
@@ -91,10 +90,14 @@ function M.open(open_session, go_to)
   local function update()
     local query = vim.trim(api.nvim_buf_get_lines(input, 0, 1, false)[1])
     shown = query == "" and items or vim.fn.matchfuzzy(items, query, { key = "search" })
+    local extra = typed and query ~= "" and typed(query)
+    if extra then
+      shown[#shown + 1] = extra
+    end
     local found = vim.tbl_map(function(item)
       local detail = " " .. item.detail .. " "
       local text = blocks.shorten(item.text, width - 4 - vim.fn.strdisplaywidth(detail))
-      return { segments = { { " " .. item.icon .. " ", item.highlight }, { text } }, right = { { detail, "AbDim" } } }
+      return { segments = { { " " .. (item.icon or " ") .. " ", item.highlight }, { text } }, right = { { detail, "AbDim" } } }
     end, shown)
     rows.set(list, #found > 0 and found or { rows.row(" Nothing matches.", "AbDim") })
     local height = math.max(1, math.min(#shown, max_rows, vim.o.lines - top - 8))
@@ -147,6 +150,10 @@ function M.open(open_session, go_to)
   update()
   api.nvim_set_current_win(input_win)
   vim.cmd.startinsert()
+end
+
+function M.open(open_session, go_to)
+  M.pick("Go to", collect(open_session, go_to))
 end
 
 local function key_row(key, text)

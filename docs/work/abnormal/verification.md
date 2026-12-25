@@ -17,7 +17,7 @@ AC-14 and AC-15 are judged by the author. AC-15 stays FAIL until then.
 | AC-11 | PASS | spec keymaps in `evidence/final-run.md` |
 | AC-12 | PASS | `evidence/final-run.md` |
 | AC-13 | PASS | `evidence/final-run.md` |
-| AC-14 | PASS | The author after trying it on 2026-12-25: "thấy UI khá ổn rồi". Screens to compare: `evidence/polish-dark.png` and `evidence/polish-light.png` with `evidence/wireframe-cockpit.png` |
+| AC-14 | PASS | The author after trying it: "AC 14 tạm thời tui duyệt UI hiện tại nhé." Screens to compare: `evidence/polish-dark.png` and `evidence/polish-light.png` with `evidence/wireframe-cockpit.png` |
 | AC-15 | FAIL | Waiting for the author to build a real feature in the workspace (T17) |
 | AC-16 | PASS | spec browser and both terminals in `evidence/final-run.md` |
 | AC-17 | PASS | spec annotate in `evidence/final-run.md`, real omp in `evidence/browser-trials.md` |

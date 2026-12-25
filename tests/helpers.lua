@@ -15,6 +15,7 @@ end
 function M.git(cwd, ...)
   local result = vim.system({ "git", "-C", cwd, "-c", "user.name=test", "-c", "user.email=test@example.com", ... }, { text = true }):wait()
   assert(result.code == 0, result.stderr)
+  return vim.trim(result.stdout)
 end
 
 -- A repository named demo with one commit and a second worktree. Returns both paths.
