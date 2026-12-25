@@ -1,10 +1,10 @@
 # Final run
 
-Commit c05f6d3 for the automated tests, 9eb88a5 for the screenshots, c5596ae for the rest unless a section or a row names another one. Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1.
+Commit e95e5b9 for the automated tests, 9eb88a5 for the screenshots, c5596ae for the rest unless a section or a row names another one. Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1.
 
 ## Automated tests
 
-`nvim --headless -u NONE -l tests/run.lua` passed all 18 specs: annotate, approval, browser, chat, edits, keymaps, layout, load, notify, recovery, restore, review, sessions, sidebar, terminal, theme, workspace, worktree. They use a scripted ACP agent and a scripted agent-browser.
+`nvim --headless -u NONE -l tests/run.lua` passed all 19 specs: add, annotate, approval, browser, chat, edits, keymaps, layout, load, notify, recovery, restore, review, sessions, sidebar, terminal, theme, workspace, worktree. They use a scripted ACP agent and a scripted agent-browser.
 
 ## Closing the terminal
 
