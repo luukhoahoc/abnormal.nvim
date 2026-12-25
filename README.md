@@ -38,6 +38,8 @@ nvim -u docs/work/abnormal/try.lua
 
 ## Keys
 
+The keys that start with `Space` work in ABNORMAL mode, the name of Normal mode in the workspace. It opens with the cursor in the prompt, ready to write, so press `Esc` first. In the terminal panel press `Ctrl-\` and `Ctrl-n`.
+
 | Key | Does |
 |---|---|
 | `Space jo` | Open or leave the workspace |

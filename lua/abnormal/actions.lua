@@ -143,11 +143,13 @@ function M.ids()
   end, M.global)
 end
 
+-- What each key runs, by the id of its action.
+local mapped_functions = {}
+
 -- The key as the user would press it, or the command when another mapping has that key.
 function M.label(action)
-  local lhs = prefix .. action.key
-  local mapped = vim.fn.maparg(lhs, "n", false, true)
-  if mapped.desc ~= "abnormal: " .. action.id then
+  local mapped = vim.fn.maparg(prefix .. action.key, "n", false, true)
+  if not mapped.callback or mapped.callback ~= mapped_functions[action.id] then
     return ":Abnormal " .. action.id
   end
   local leader = vim.g.mapleader
@@ -162,15 +164,19 @@ function M.label_of(id)
   end
 end
 
--- Keys that the user has already mapped stay theirs.
+-- Keys that the user has already mapped stay theirs. Numbers without a layout get no key, except the one that
+-- will be the saved layout. The descriptions are for which-key and :map.
 function M.map_global()
   for _, action in ipairs(M.global) do
     local lhs = prefix .. action.key
     local mapped = vim.fn.maparg(lhs, "n", false, true)
-    if vim.tbl_isempty(mapped) or tostring(mapped.rhs):find("Abnormal", 1, true) then
-      vim.keymap.set("n", lhs, function()
+    local is_free = vim.tbl_isempty(mapped) or tostring(mapped.rhs):find("Abnormal", 1, true)
+    local text = M.text(action) or action.id == "layout-7" and "The layout you save"
+    if is_free and text then
+      mapped_functions[action.id] = function()
         M.run(action.id)
-      end, { desc = "abnormal: " .. action.id })
+      end
+      vim.keymap.set("n", lhs, mapped_functions[action.id], { desc = text })
     end
   end
 end

@@ -74,6 +74,8 @@ for _, action in ipairs(actions.global) do
   end
 end
 assert(help:find(":Abnormal zoom", 1, true), "an action without its key shows its command")
+t.equal(vim.fn.maparg(" jd", "n", false, true).desc, "Changes panel", "which-key can say what a key does")
+t.equal(vim.fn.maparg(" j8", "n"), "", "a layout that does not exist has no key")
 
 -- Keys of the panels, and none that tmux or herdr usually takes.
 local function buffer_keys(buf)

@@ -8,9 +8,8 @@ local M = {}
 -- The workspace replaces Normal mode. Other modes keep the names Vim users know.
 local modes = { i = "INSERT", v = "VISUAL", V = "VISUAL LINE", ["\22"] = "VISUAL BLOCK", c = "COMMAND", R = "REPLACE", t = "TERMINAL" }
 
-local writing_hints = { { "<CR>", "send" }, { "<C-j>", "new line" }, { "<Esc>", "leave the prompt" } }
+local writing_hints = { { "<CR>", "send" }, { "<C-j>", "new line" } }
 local palette_hints = { { "<CR>", "open" }, { "<C-n> <C-p>", "move" }, { "<Esc>", "close" } }
-local shell_hints = { { "<C-\\><C-n>", "back to ABNORMAL" } }
 local terminal_hints = { { "i", "type" } }
 
 local function hints_for(mode)
@@ -20,11 +19,17 @@ local function hints_for(mode)
   elseif panel == "prompt" and mode == "INSERT" then
     return writing_hints
   elseif mode == "TERMINAL" then
-    return shell_hints
+    return {}
   elseif panel == "terminal" then
     return terminal_hints
   end
   return actions.hints(panel, view.current and view.current.state)
+end
+
+-- The keys that open the list of actions. They start with the way out of a mode that would type them as text.
+local function actions_key(mode)
+  local way_out = mode == "INSERT" and "<Esc> " or mode == "TERMINAL" and "<C-\\><C-n> " or ""
+  return way_out .. actions.label_of("palette")
 end
 
 -- What happens to the agents when the terminal closes.
@@ -52,7 +57,7 @@ function M.render()
   if working > 0 then
     left[#left + 1] = { "  ◆ " .. working .. " working", "AbStatusWork" }
   end
-  local right = { { "  " .. actions.label_of("palette"), "AbStatusKey" }, { " actions ", "AbStatus" } }
+  local right = { { "  " .. actions_key(mode), "AbStatusKey" }, { " actions ", "AbStatus" } }
 
   -- The rest is shown as far as there is room.
   local left_text, left_width = styled(left)

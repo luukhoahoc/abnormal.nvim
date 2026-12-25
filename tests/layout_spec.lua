@@ -244,6 +244,13 @@ for _, columns in ipairs({ 200, 140, 100, 60 }) do
   assert(vim.fn.strdisplaywidth(status()) <= columns, columns .. ": " .. status())
 end
 vim.o.columns = 200
+-- In Insert mode the keys after Space would only be typed.
+local mode = vim.fn.mode
+function vim.fn.mode()
+  return "i"
+end
+assert(status():find("<Esc> Space jj actions", 1, true), status())
+vim.fn.mode = mode
 
 -- Leaving gives the old window back, and other windows do not get the style of the workspace.
 workspace.toggle()
