@@ -706,9 +706,11 @@ local function set_autocommands()
     vim.schedule(browser.terminal_changed)
   end)
   on("UILeave", browser.terminal_gone)
-  -- tmux drops new images while another window is in front.
+  -- tmux drops new images while another window is in front. In herdr this is the only sign of a new terminal,
+  -- and it can come a moment before herdr passes images on to it.
   on("FocusGained", function()
     browser.redraw()
+    vim.defer_fn(browser.redraw, 300)
   end)
   on("VimLeavePre", function()
     herdr.release()
