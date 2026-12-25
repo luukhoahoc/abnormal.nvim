@@ -366,6 +366,50 @@ local function add_to_prompt(session, text, previous)
   return true
 end
 
+local function describe_problems(buf, path)
+  local lines = {}
+  for _, problem in ipairs(vim.diagnostic.get(buf)) do
+    local severity = vim.diagnostic.severity[problem.severity]:lower()
+    lines[#lines + 1] = ("- `%s:%d` %s: %s"):format(path, problem.lnum + 1, severity, (problem.message:gsub("%s+", " ")))
+  end
+  return table.concat(lines, "\n")
+end
+
+-- Puts what the user looks at in a normal window into the prompt, and goes there to write about it.
+-- what is "place" for the lines from first to last, "file" or "problems".
+function M.add(what, first, last)
+  local name = api.nvim_buf_get_name(0)
+  if name == "" or vim.bo.buftype ~= "" then
+    vim.notify("Go to a file first, to add it to the prompt")
+    return
+  end
+  local buf, is_modified = api.nvim_get_current_buf(), vim.bo.modified
+  if what == "problems" and #vim.diagnostic.get(buf) == 0 then
+    vim.notify("This file has no problems")
+    return
+  end
+  local describe = {
+    file = function(path)
+      return ("- `%s`: "):format(path)
+    end,
+    place = function(path)
+      return ("- `%s:%s`: "):format(path, first == last and first or first .. "-" .. last)
+    end,
+    problems = function(path)
+      return describe_problems(buf, path)
+    end,
+  }
+  M.open()
+  local session = view.current
+  -- The agent reads paths from its own folder.
+  if session and add_to_prompt(session, describe[what](vim.fs.relpath(session.cwd, name) or name)) then
+    M.write_prompt()
+    if is_modified then
+      vim.notify("The agent reads the file from disk, and it has changes that are not saved")
+    end
+  end
+end
+
 function M.comment_on_changes()
   local session = view.current
   local first, last = vim.fn.line("v"), vim.fn.line(".")

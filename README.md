@@ -77,6 +77,12 @@ The list is in `stdpath("data")/abnormal/state.json`. It holds folders and title
 
 The changes panel shows what git sees in the worktree of the open session, with new files included. `]c` and `[c` move between changes, `Enter` opens the file at that line, and `c` puts a comment on a line or a selection into the prompt. Nothing is sent until you send the prompt.
 
+From any file, `:Abnormal add` puts the current line or the selected lines into the prompt and takes you there. `:Abnormal add file` adds the file, and `:Abnormal add problems` adds what the language server and the linters say about it. These have no key of their own:
+
+```lua
+vim.keymap.set({ "n", "x" }, "<leader>as", ":Abnormal add<CR>", { silent = true })
+```
+
 `Space jr` opens the same changes side by side with [codediff.nvim](https://github.com/esmuellert/codediff.nvim) and [review.nvim](https://github.com/georgeguimaraes/review.nvim). There `i` adds a comment, and `q` puts all of them into the prompt and comes back. codediff.nvim downloads a small library from GitHub the first time.
 
 ## Browser

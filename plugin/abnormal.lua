@@ -5,14 +5,16 @@ end
 vim.g.loaded_abnormal = true
 
 vim.api.nvim_create_user_command("Abnormal", function(command)
-  require("abnormal").command(command.fargs)
+  require("abnormal").command(command.fargs, { command.line1, command.line2 })
 end, {
   nargs = "*",
+  range = true,
   complete = function(lead, line)
     if line:match("^%s*Abnormal%s+new%s") or line:match("^%s*Abnormal%s+open%s") then
       return vim.fn.getcompletion(lead, "dir")
     end
-    local names = vim.list_extend({ "new", "open" }, require("abnormal.actions").ids())
+    local names = line:match("Abnormal%s+add%s") and require("abnormal").addable
+      or vim.list_extend({ "new", "open", "add" }, require("abnormal.actions").ids())
     return vim.tbl_filter(function(name)
       return vim.startswith(name, lead)
     end, names)
