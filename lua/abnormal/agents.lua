@@ -243,6 +243,10 @@ function M.setup()
     return true
   end
   local missing = missing_functions()
+  if #vim.api.nvim_get_runtime_file("lua/agentic/init.lua", false) == 0 then
+    vim.notify("agentic.nvim is not installed. Run :Lazy update abnormal.nvim, then start Neovim again.", vim.log.levels.ERROR)
+    return false
+  end
   if #missing > 0 then
     vim.notify(
       "abnormal.nvim cannot use this version of agentic.nvim. Install the one pinned in lazy.lua.\nMissing: "

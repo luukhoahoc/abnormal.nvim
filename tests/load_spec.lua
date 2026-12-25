@@ -30,3 +30,8 @@ end
 t.setup()
 t.equal(require("abnormal.agents").start({ cwd = vim.fn.getcwd() }), nil, "no session starts")
 assert(message:find("agentic.session_manager._build_handlers", 1, true), message)
+
+-- Without agentic.nvim the user is told how to install it.
+vim.opt.runtimepath:remove(vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.api.nvim_get_runtime_file("lua/agentic/init.lua", false)[1]))))
+t.equal(require("abnormal.agents").start({ cwd = vim.fn.getcwd() }), nil, "no session starts")
+assert(message:find("not installed. Run :Lazy update abnormal.nvim", 1, true), message)
