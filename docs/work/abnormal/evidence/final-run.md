@@ -1,6 +1,6 @@
 # Final run
 
-Commit 9eb88a5 for the automated tests and the screenshots, c5596ae for the rest unless a section or a row names another one. Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1.
+Commit e6f6d3a for the automated tests, 9eb88a5 for the screenshots, c5596ae for the rest unless a section or a row names another one. Linux, Neovim 0.12.6, Ghostty 1.4.0 and kitty 0.51.1 on a headless display, tmux 3.8, herdr 0.9.5, agent-browser 0.45.1.
 
 ## Automated tests
 
@@ -12,11 +12,13 @@ Commit 9eb88a5 for the automated tests and the screenshots, c5596ae for the rest
 
 | Agent | Terminal | Commit | `bin/abnormal` alone | tmux | herdr |
 |---|---|---|---|---|---|
-| Scripted, with a page in the browser panel | Ghostty | 9eb88a5 | ok | ok | ok |
-| Scripted, with a page in the browser panel | kitty | 9eb88a5 | ok | ok | ok |
+| Scripted, with a page in the browser panel | Ghostty | e6f6d3a | ok | ok | ok |
+| Scripted, with a page in the browser panel | kitty | e6f6d3a | ok | ok | ok |
 | omp | Ghostty | c5596ae | ok | ok | ok |
 
 In the runs with a page, it was on screen before and after, and the 18 processes of the browser ended with Neovim.
+
+Commit a72a7cc failed once in herdr with Ghostty: the panel stayed empty after coming back. Eight more runs in herdr did not repeat it, so the cause is likely but not proven: the page was drawn before herdr passed images on to the new terminal. e6f6d3a draws it a second time after 300 ms, and passed 13 runs in a row in herdr with Ghostty.
 
 ## Screens
 
@@ -28,9 +30,13 @@ Ghostty with sample sessions. The colorscheme has no background of its own here,
 
 Cockpit, Focus, Pair, Watch, Build, Web, the palette, the key list and a terminal of 99 columns were looked at too.
 
+## Keys
+
+Commit e8314b6, in a copy of the author's config with which-key: every key after Space j did its action in Normal mode, except for the stop, detach, new worktree and choose agent keys, which were not pressed. a72a7cc changes only what the statusline and which-key say about them.
+
 ## Selectors of page notes
 
-`scripts/live_notes.lua` marks five elements of a real page with agent-browser and checks the selector of each: two sibling buttons, an element with an id, a button in a shadow root and a button in a frame. All five were right.
+`scripts/live_notes.lua` marks five elements of a real page with agent-browser and checks the selector of each: two sibling buttons, an element with an id, a button in a shadow root and a button in a frame. All five were right, on c5596ae and again on the code of 149c2f7.
 
 ## Permissions
 
@@ -42,7 +48,7 @@ Cockpit, Focus, Pair, Watch, Build, Web, the palette, the key list and a termina
 | Codex | 1, 1, 0, 1 | all but the refused one | yes |
 | Claude Code (commit 0069966), through a third-party endpoint and a GPT-6 Luna model | 1, 1, 0, 1 | all but the refused one | yes |
 
-The code for permissions is the same in both commits and in 9eb88a5. agy was out of quota. Its earlier run is in `acp-probe.md`.
+The code for permissions is the same in both commits and in e6f6d3a. agy was out of quota. Its earlier run is in `acp-probe.md`.
 
 ## State in herdr
 

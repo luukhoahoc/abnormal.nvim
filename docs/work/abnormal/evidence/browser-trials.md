@@ -55,6 +55,19 @@ The browser panel of the wireframe (`wireframe-browser.lua`) on Linux with Neovi
 
 ## Speed
 
+From a change in the page until its colour was on the screen, five times each, in Ghostty on a headless display with a copy of the author's config. The screen was read every 6 to 9 ms. The last column is the same after a canvas had changed at 60 frames per second for four seconds, measured once.
+
+| Version | Font size | Change to screen | After four seconds of movement |
+|---|---|---|---|
+| e8314b6, a screenshot every 500 ms | 12 | 108 to 559 ms | 450 ms |
+| 149c2f7, live pictures from Chromium | 12 | 61 to 77 ms | 135 ms |
+| 149c2f7 | 9 | 61 to 79 ms | 91 ms |
+| 149c2f7, page with two pixels for each CSS pixel | 22 | 60 to 66 ms | 65 ms |
+
+A page is now also shown while it loads. Before, the panel waited until everything had arrived, for example a slow image.
+
+### Before the plugin
+
 A PNG screenshot took 40 to 53 ms. The agent-browser stream reached about 60 frames per second but only as JPEG, which the kitty graphics protocol does not accept. The wireframe takes a screenshot every 500 ms. The plugin can use the stream as a signal that the page changed.
 
 ## Not tried

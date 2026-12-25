@@ -4,7 +4,7 @@ Builder: Codex, the main session
 Reviewer: separate GPT-6 Luna sessions, with no history of the build and a copy of the repository each
 Verdict: PASS
 
-The verdict is for commit 2e0bcd0. No reviewer read the later commits. 9eb88a5 changes how the workspace looks, in 13 files under `lua/`, and three specs. The others change only `scripts/close_terminal.sh`, `README.md` and files under `docs/`.
+The verdict is for commit 2e0bcd0. No reviewer read the later commits. 9eb88a5 changes how the workspace looks, in 13 files under `lua/`, and three specs. e8314b6 changes one message. 149c2f7 and e6f6d3a replace how the browser panel gets its pictures, with a WebSocket client in `lua/abnormal/screencast.lua`. a72a7cc changes the texts for the keys. The others change only `scripts/close_terminal.sh`, `README.md` and files under `docs/`.
 
 ## Rounds
 
