@@ -21,18 +21,34 @@ local M = {}
 
 M.is_open = windows.is_visible
 
+-- Commands that the workspace answers itself. They return false to leave the text to the agent.
+local commands = {
+  new = function(session)
+    M.new_session({ cwd = session.cwd })
+  end,
+  model = function(session, name)
+    if #agents.models(session) == 0 and session.state ~= "starting" then
+      return false
+    end
+    M.choose_model(name)
+  end,
+  agent = function(_, name)
+    M.choose_agent(name)
+  end,
+}
+
 function M.send_prompt()
-  vim.cmd.stopinsert()
   local buf = api.nvim_get_current_buf()
   local session = view.current
   local text = vim.trim(table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n"))
-  if text == "" then
+  local name, argument = text:match("^/(%l+)%s*(.*)$")
+  -- These go on in Insert mode, to type into the list or the new prompt. Neovim cannot leave it and start it again at once.
+  if commands[name] and commands[name](session, argument) ~= false then
+    api.nvim_buf_set_lines(buf, 0, -1, false, {})
     return
   end
-  if text == "/new" then
-    api.nvim_buf_set_lines(buf, 0, -1, false, {})
-    M.new_session({ cwd = session.cwd })
-  elseif agents.send(session, text) then
+  vim.cmd.stopinsert()
+  if text ~= "" and agents.send(session, text) then
     -- Sending to a stopped agent gives the session a new prompt buffer.
     buf = agents.prompt_buffer(session)
     api.nvim_buf_set_lines(buf, 0, -1, false, {})
@@ -245,13 +261,51 @@ function M.new_session_here()
   M.new_session({ cwd = session.cwd, agent = session.agent })
 end
 
-function M.choose_agent()
+-- Without the name of an installed agent, asks for one.
+function M.choose_agent(name)
   local place = current_place()
-  vim.ui.select(agents.available(), { prompt = "Agent" }, function(agent)
+  local function start(agent)
     if agent then
       M.new_session({ cwd = place.path, agent = agent })
     end
-  end)
+  end
+  local available = agents.available()
+  if vim.list_contains(available, name) then
+    start(name)
+  else
+    vim.ui.select(available, { prompt = "Agent" }, start)
+  end
+end
+
+-- query is what to search for at first.
+function M.choose_model(query)
+  local session = view.current
+  if not session then
+    return
+  end
+  local models, current = agents.models(session)
+  if #models == 0 then
+    local problem = session.state == "starting" and "%s is still starting" or "%s has no models to choose from"
+    vim.notify(problem:format(session.agent))
+    return
+  end
+  local items = {}
+  for _, model in ipairs(models) do
+    local is_current = model.value == current
+    table.insert(items, is_current and 1 or #items + 1, {
+      icon = is_current and "●" or nil,
+      highlight = is_current and "AbGreen" or nil,
+      text = model.name,
+      detail = model.value,
+      run = function()
+        if not is_current and not agents.set_model(session, model.value) then
+          vim.notify("Stop the agent first. It is still working with the old model")
+        end
+        M.write_prompt()
+      end,
+    })
+  end
+  palette.pick("Model of " .. session.agent, items, nil, query)
 end
 
 function M.next_permission()

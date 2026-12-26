@@ -70,8 +70,8 @@ local function collect(open_session, go_to)
 end
 
 -- Shows items to pick from: { text, detail, run }, with an optional icon, highlight and text to search in.
--- typed(query) may return one more item for what the user has typed.
-function M.pick(title, items, typed)
+-- typed(query) may return one more item for what the user has typed. query is what to search for at first.
+function M.pick(title, items, typed, query)
   for _, item in ipairs(items) do
     item.search = item.search or item.text .. " " .. item.detail
   end
@@ -80,6 +80,7 @@ function M.pick(title, items, typed)
   local top = math.max(0, math.floor((vim.o.lines - max_rows - 6) / 3))
   local input, list = rows.new_buffer("abnormal-palette-input"), rows.new_buffer("abnormal-palette")
   vim.bo[input].modifiable = true
+  api.nvim_buf_set_lines(input, 0, -1, false, { query or "" })
   vim.b[input].completion = false
   local list_win = float(list, false, { row = top + 3, width = width, height = max_rows, focusable = false, border = no_top })
   local input_win = float(input, true, { row = top, width = width, height = 1, title = " " .. title .. " " })
@@ -149,7 +150,8 @@ function M.pick(title, items, typed)
   })
   update()
   api.nvim_set_current_win(input_win)
-  vim.cmd.startinsert()
+  api.nvim_win_set_cursor(input_win, { 1, #(query or "") })
+  vim.cmd("startinsert!")
 end
 
 function M.open(open_session, go_to)

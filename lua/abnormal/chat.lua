@@ -78,6 +78,7 @@ function Chat:tail_rows()
       rows.row(""),
       rows.row("  " .. session.project .. (session.branch and "/" .. session.branch or ""), "AbStrong"),
       rows.row("  Write what you want and press Enter to send it to " .. session.agent .. ". Ctrl-j starts a new line.", "AbDim"),
+      rows.row("  /model chooses the model, /agent starts Claude Code, Codex or another agent.", "AbDim"),
     }
   end
   return { rows.row("") }

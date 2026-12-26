@@ -12,9 +12,12 @@ The first word of the prompt picks the behaviour:
   fail                 answers with an error
   die                  streams a word and exits
   switch <mode>        changes the mode without being asked
+  model                streams the model of the session
+  use <model>          changes the model without being asked
   /title               sends the session title, "Named <n>" on the nth request, and a line of chat
 
 --rule=own|ask|full decides whether edits are asked for. With --modes the session mode decides: careful asks.
+With --models there are models to choose from. Like agy, it forgets the choice when a session is loaded.
 FAKE_AGENT_LOG names a file that lists which sessions were loaded and closed.
 """
 import base64
@@ -30,6 +33,7 @@ answers = {}
 sessions = {}
 titles = {}
 modes = {}
+models = {}
 flag = sys.argv[1] if len(sys.argv) > 1 else ""
 next_id = 1000
 
@@ -72,6 +76,18 @@ def with_modes(result, session):
     if flag == "--modes":
         modes.setdefault(session, "auto")
         result["modes"] = {"currentModeId": modes[session], "availableModes": [{"id": mode, "name": mode} for mode in ("auto", "careful", "free")]}
+    return result
+
+
+def model_options(session):
+    options = [{"value": name, "name": name.title()} for name in ("small", "large", "broken")]
+    return [{"id": "model", "category": "model", "type": "select", "name": "Model", "currentValue": models[session], "options": options}]
+
+
+def with_models(result, session):
+    if flag == "--models":
+        models[session] = "small"
+        result["configOptions"] = model_options(session)
     return result
 
 
@@ -134,6 +150,11 @@ def prompt(request, session, message_parts):
     elif word == "switch":
         modes[session] = rest
         update(session, "current_mode_update", currentModeId=rest)
+    elif word == "model":
+        say(session, models[session])
+    elif word == "use":
+        models[session] = rest
+        update(session, "config_option_update", configOptions=model_options(session))
     elif word == "/title":
         titles[session] = titles.get(session, 0) + 1
         update(session, "session_info_update", title=f"Named {titles[session]}")
@@ -152,7 +173,8 @@ for line in sys.stdin:
     elif method == "session/new":
         session = f"fake-{len(sessions) + 1}"
         sessions[session] = params["cwd"]
-        send({"id": request, "result": with_modes({"sessionId": session}, session)})
+        send({"id": request, "result": with_models(with_modes({"sessionId": session}, session), session)})
+        update(session, "available_commands_update", availableCommands=[{"name": name, "description": "From the agent"} for name in ("model", "usage")])
     elif method == "session/load":
         session = params["sessionId"]
         sessions[session] = params["cwd"]
@@ -166,7 +188,7 @@ for line in sys.stdin:
         update(session, "tool_call_update", toolCallId="old-edit", status="completed")
         say(session, "an old answer")
         update(session, "tool_call", toolCallId="old-run", title="$ sleep 100", kind="execute", status="in_progress", rawInput={"command": "sleep 100"})
-        send({"id": request, "result": with_modes({}, session)})
+        send({"id": request, "result": with_models(with_modes({}, session), session)})
         update(session, "usage_update", used=1200, size=200000)
     elif method == "session/close":
         log("close", params["sessionId"])
@@ -177,6 +199,13 @@ for line in sys.stdin:
         else:
             modes[params["sessionId"]] = params["modeId"]
             send({"id": request, "result": {}})
+    elif method == "session/set_config_option":
+        session = params["sessionId"]
+        if params["value"] == "broken":
+            send({"id": request, "error": {"code": -32602, "message": "No key for this model"}})
+        else:
+            models[session] = params["value"]
+            send({"id": request, "result": {"configOptions": model_options(session)}})
     elif method == "session/prompt":
         threading.Thread(target=prompt, args=(request, params["sessionId"], params["prompt"]), daemon=True).start()
     elif request in answers and "result" in message:

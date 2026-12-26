@@ -38,7 +38,7 @@ local function permission(session)
   return { " " .. label .. " " }
 end
 
--- A narrower chat leaves out the worktree, so that its title can be read.
+-- A narrower panel leaves out the worktree and the model, so that its title can be read.
 local place_width = 72
 
 local texts = {
@@ -54,7 +54,8 @@ local texts = {
     if session.usage and session.usage.size then
       usage = " " .. thousands(session.usage.used or 0) .. " / " .. thousands(session.usage.size)
     end
-    return titled("To ", session.title, { { session.agent .. " " }, permission(session), { usage } }, width)
+    local model = width >= place_width and session.model and session.model .. " " or ""
+    return titled("To ", session.title, { { session.agent .. " " }, { model }, permission(session), { usage } }, width)
   end,
   changes = function(session, width)
     return titled("", "Changes", session.branch or "", width)

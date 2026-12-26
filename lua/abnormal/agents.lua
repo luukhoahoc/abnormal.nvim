@@ -16,6 +16,7 @@ local required = {
   ["agentic.session_registry"] = { "create", "destroy" },
   ["agentic.session_manager"] = { "_build_handlers", "destroy", "_handle_input_submit", "on_session_ready", "stop_generation" },
   ["agentic.acp.agent_instance"] = { "get_instance" },
+  ["agentic.acp.slash_commands"] = { "setCommands" },
   ["agentic.ui.file_list"] = { "add" },
   ["agentic.ui.permission_manager"] = { "resolve" },
   ["agentic.utils.logger"] = { "notify" },
@@ -24,6 +25,12 @@ local required = {
 }
 
 local max_title_requests = 3
+
+-- The workspace answers these itself, so they are in the menu of every agent. agentic.nvim adds /new.
+local own_commands = {
+  { name = "model", description = "Choose the model of this session" },
+  { name = "agent", description = "New session with another agent" },
+}
 
 -- The session being created. agentic.nvim asks for its handlers before create() returns.
 local creating
@@ -74,14 +81,23 @@ local function one_line(text)
   return vim.trim((text:gsub("%s+", " ")))
 end
 
--- Newer agents describe the mode as one of several options.
-local function mode_option(options)
+-- Agents describe the model, and newer ones also the mode, as one of several options.
+local function find_option(options, category)
   for _, option in ipairs(options or {}) do
-    if option.category == "mode" or option.id == "mode" then
+    if option.category == category or option.id == category then
       return option
     end
   end
   return {}
+end
+
+local function name_of_model(option)
+  for _, model in ipairs(option.options or {}) do
+    if model.value == option.currentValue then
+      return model.name
+    end
+  end
+  return option.currentValue
 end
 
 -- agentic.nvim adds a description of the folder to the first message, and each agent stores it in its own way.
@@ -117,7 +133,13 @@ local function on_update(session, update, replaying)
   elseif update.sessionUpdate == "current_mode_update" then
     session.mode = update.currentModeId
   elseif update.sessionUpdate == "config_option_update" then
-    session.mode = mode_option(update.configOptions).currentValue or session.mode
+    session.mode = find_option(update.configOptions, "mode").currentValue or session.mode
+    local model = find_option(update.configOptions, "model")
+    -- While a session opens, this is the default of the agent and not a choice.
+    if model.currentValue and session.state ~= "starting" then
+      session.chosen_model = session.chosen_model and model.currentValue
+      store.set(session, { model = name_of_model(model) })
+    end
   end
 end
 
@@ -291,6 +313,15 @@ function M.setup()
     return destroy(self)
   end
 
+  local slash_commands = require("agentic.acp.slash_commands")
+  local set_commands = slash_commands.setCommands
+  function slash_commands.setCommands(buf, commands)
+    local others = vim.tbl_filter(function(command)
+      return command.name ~= "model" and command.name ~= "agent"
+    end, commands)
+    set_commands(buf, vim.list_extend(vim.deepcopy(own_commands), others))
+  end
+
   -- The workspace draws its own bars. Two writers on one bar would take turns and flicker.
   require("agentic.ui.window_decoration").render_header = function() end
 
@@ -370,6 +401,62 @@ local function become_ready(session)
   send_queue(session)
 end
 
+-- The models to choose from as { value, name }, the current value, or an empty list when the agent offers none.
+function M.models(session)
+  local option = session.manager and session.manager.config_options.model or {}
+  return option.options or {}, option.currentValue
+end
+
+-- done(problem) is not called when the session has moved to another process in the meantime.
+local function request_model(session, model, done)
+  local manager = session.manager
+  local option = manager.config_options.model
+  local request = { sessionId = session.acp_id, configId = option.id, value = model }
+  manager.agent:set_config_option(request, vim.schedule_wrap(function(result, problem)
+    if session.manager ~= manager then
+      return
+    elseif problem then
+      vim.notify(("%s did not switch to %s. %s"):format(session.agent, model, problem.message or ""), vim.log.levels.ERROR)
+    else
+      option.currentValue = model
+      if result and result.configOptions then
+        manager.config_options:set_options(result.configOptions)
+      end
+      session.chosen_model = model
+      session.model = name_of_model(manager.config_options.model or option)
+    end
+    done()
+  end))
+end
+
+-- Returns false while a turn is running or the agent is starting.
+function M.set_model(session, model)
+  if session.state == "working" or session.state == "waiting" or session.state == "starting" then
+    return false
+  elseif session.lost then
+    session.chosen_model = model
+    return true
+  end
+  local state = session.state
+  -- A message sent from here on waits for the new model.
+  store.set(session, { state = "starting" })
+  request_model(session, model, function()
+    store.set(session, { state = state })
+    send_queue(session)
+  end)
+  return true
+end
+
+-- Some agents go back to their default model when they load a session.
+local function restore_model(session, done)
+  local models, current = M.models(session)
+  if session.chosen_model and session.chosen_model ~= current and #models > 0 then
+    request_model(session, session.chosen_model, done)
+  else
+    done()
+  end
+end
+
 -- nil when the session is already in the right mode.
 local function needed_mode(session)
   local rule = permissions.rule(session.agent, session.permission)
@@ -425,12 +512,15 @@ local function open(session, spec, on_failure)
     session.mode = manager.config_options:get_mode_id()
     -- The mode of the agent's own config, to go back to.
     session.own_mode = session.own_mode or session.mode
-    local mode = needed_mode(session)
-    if mode then
-      set_mode(session, mode)
-    else
-      become_ready(session)
-    end
+    session.model = name_of_model(manager.config_options.model or {})
+    restore_model(session, function()
+      local mode = needed_mode(session)
+      if mode then
+        set_mode(session, mode)
+      else
+        become_ready(session)
+      end
+    end)
   end, function()
     session.manager = nil
     on_failure()

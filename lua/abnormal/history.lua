@@ -7,7 +7,7 @@ local store = require("abnormal.store")
 local M = {}
 
 local max_sessions = 50
-local fields = { "acp_id", "agent", "permission", "own_mode", "cwd", "worktree", "root", "project", "branch", "title", "named" }
+local fields = { "acp_id", "agent", "permission", "own_mode", "chosen_model", "cwd", "worktree", "root", "project", "branch", "title", "named" }
 
 -- What was last written for each session, to write only when something changed.
 local written = {}
