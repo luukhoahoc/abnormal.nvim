@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo.svg" width="128" alt="abnormal.nvim logo: a letter a whose stem is a leaning green cursor">
+
 # abnormal.nvim
 
 **Normal mode was never enough.**
@@ -19,7 +21,9 @@ A desktop-style home for coding agents inside Neovim
 
 </div>
 
-![Six sessions on the left, a chat that waits for an answer in the middle, and the changes on the right, with sample data](docs/work/abnormal/evidence/polish-dark.png)
+![Seven sessions on the left, a chat that waits for an answer in the middle, and the changes on the right, with sample data](docs/work/abnormal/evidence/polish-dark.png)
+
+Two agents are working, one has failed, and one is waiting for your answer. Press `Space jn` and you are in the session that needs you.
 
 Run Claude Code, Codex, omp and agy side by side, each in its own git worktree. Answer them, review what they changed, and leave notes on the web page you are building, all from the keyboard.
 
