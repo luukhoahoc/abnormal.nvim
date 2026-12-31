@@ -19,7 +19,17 @@ A desktop-style home for coding agents inside Neovim
 [Configuration](#-configuration) ·
 [Troubleshooting](#-troubleshooting)
 
+English · [Tiếng Việt](README.vi.md)
+
 </div>
+
+<p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/LuuKhoaHoc/abnormal.nvim@7dbac4968d22c720ae028ea9628d24880a6150d9/demo/abnormal-en.mp4"><img src="https://raw.githubusercontent.com/LuuKhoaHoc/abnormal.nvim/7dbac4968d22c720ae028ea9628d24880a6150d9/demo/abnormal-en.webp" alt="The plugin's name, Space j n jumping to the session that waits, Claude Code's edit allowed with one key, and 1.1 ms to switch" width="960"></a>
+  <br>
+  <sub><a href="https://cdn.jsdelivr.net/gh/LuuKhoaHoc/abnormal.nvim@7dbac4968d22c720ae028ea9628d24880a6150d9/demo/abnormal-en.mp4">Watch the 44-second film with sound</a> · music: "Tech Live" by Kevin MacLeod (incompetech.com), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, slowed from 124 to 120 BPM and mixed with effects</sub>
+</p>
+
+The screens in the film are real: the plugin with Claude Code, Codex and omp on a sample project, all three on one model (`gpt-6-luna`) through [router-mux](https://github.com/LuuKhoaHoc/router-mux). The "before" scene is a drawing. The 1.1 ms is the median of 200 jumps to the session that needs you, timed inside Neovim until the screen is redrawn, without your terminal's own painting (31 Dec 2026, Ryzen 5 5600H).
 
 ![Seven sessions on the left, a chat that waits for an answer in the middle, and the changes on the right, with sample data](docs/work/abnormal/evidence/polish-dark.png)
 
